@@ -1,323 +1,3322 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Image Metadata Remover</title>
+    <title>MetadataRemover — Lossless Image Metadata Stripper</title>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
     <style>
-        /* Basic Reset & Dark Mode Theme */
         *, *::before, *::after {
             box-sizing: border-box;
+        }
+
+        html, body {
             margin: 0;
             padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #08090c;
+            color: #f3f4f6;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #1a1a1a; /* Dark background */
-            color: #e0e0e0; /* Light text */
-            line-height: 1.6;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
+            position: relative;
         }
 
-        /* Container */
-        .container {
-            background-color: #2b2b2b; /* Slightly lighter dark background for container */
-            padding: 30px 40px;
-            border-radius: 10px;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-            text-align: center;
-            max-width: 600px;
+        canvas {
+            display: block;
+            vertical-align: middle;
+        }
+
+        button, input, textarea {
+            font-family: inherit;
+            font-feature-settings: inherit;
+            font-variation-settings: inherit;
+            color: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        /* Signature Floating Dots Canvas & Vignette (exact peter-stewart.com) */
+        #dotsCanvas {
+            position: fixed;
+            inset: 0;
             width: 100%;
+            height: 100%;
+            z-index: 0;
         }
 
-        /* Heading */
-        h1 {
-            color: #ffffff;
-            margin-bottom: 25px;
-            font-weight: 600;
+        .vignette {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 50%, transparent 20%, rgba(8, 9, 12, 0.55) 100%);
         }
 
-        /* Hidden File Input */
-        #imageUpload {
-            display: none;
-        }
-
-        /* Custom Upload Button */
-        .upload-button {
-            display: inline-block;
-            padding: 12px 25px;
-            background-color: #007bff; /* Accent color */
-            color: #ffffff;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 500;
-            transition: background-color 0.3s ease, transform 0.2s ease;
-            margin-bottom: 20px;
-        }
-
-        .upload-button:hover {
-            background-color: #0056b3;
-            transform: translateY(-2px);
-        }
-
-        .upload-button:active {
-             transform: translateY(0);
-        }
-
-        /* Image Preview Area */
-        #imagePreview {
-            margin-top: 20px;
-            margin-bottom: 20px;
-            min-height: 100px; /* Placeholder height */
-            background-color: #333333; /* Darker area for preview */
-            border-radius: 5px;
+        /* Top Navigation Bar (exact peter-stewart.com) */
+        .site-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 20;
             display: flex;
-            justify-content: center;
             align-items: center;
-            overflow: hidden; /* Ensure image stays within bounds */
+            justify-content: space-between;
+            padding: 1.5rem;
         }
 
-        #imagePreview img {
-            max-width: 100%;
-            max-height: 400px; /* Limit preview height */
-            display: block; /* Remove extra space below image */
-            border-radius: 3px;
+        @media (min-width: 640px) {
+            .site-header {
+                padding: 2rem 3rem;
+            }
         }
 
-        /* Status Messages */
-        #status {
-            margin-top: 15px;
-            font-style: italic;
-            color: #aaaaaa; /* Dimmer text for status */
-            min-height: 1.6em; /* Prevent layout shift */
-        }
-
-        /* Download Button */
-        #downloadButton {
-            padding: 12px 25px;
-            background-color: #28a745; /* Green for download */
-            color: #ffffff;
+        .logo-ps {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+            letter-spacing: -0.025em;
+            color: rgb(161 161 170);
+            background: transparent;
             border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 500;
-            transition: background-color 0.3s ease, opacity 0.3s ease;
-            opacity: 0.5; /* Start disabled */
-            pointer-events: none; /* Start disabled */
-            margin-bottom: 25px; /* Added margin to separate from disclosure */
+            padding: 0;
+            margin: 0;
+            transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        #downloadButton:not(:disabled) {
+        .logo-ps:hover {
+            color: #ffffff;
+        }
+
+        .logo-ps:focus {
+            outline: none;
+        }
+
+        /* Main 100vh Stage */
+        .main-stage {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .stage-wrapper {
+            width: 100%;
+            max-width: 36rem;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .tool-heading {
+            text-align: center;
+            margin-bottom: 1rem;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .tool-title {
+            margin: 0;
+            font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+            font-weight: 300;
+            line-height: 1.15;
+            letter-spacing: -0.025em;
+            color: #f5f5f7;
+        }
+
+        .tool-subtitle {
+            margin: 0.35rem 0 0;
+            font-size: clamp(0.85rem, 1.3vw, 0.95rem);
+            font-weight: 300;
+            color: #94a3b8;
+            letter-spacing: 0.03em;
+        }
+
+        /* Localized frosted glass backdrop with locked dimensions across tab switches */
+        .frosted-card {
+            width: 100%;
+            max-width: 36rem;
+            height: 33.5rem;
+            max-height: calc(100vh - 11.5rem);
+            min-height: 22rem;
+            margin: 0 auto;
+            text-align: left;
+            background: rgba(8, 8, 11, 0.65);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 14px;
+            padding: 1.75rem 2rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        @media (max-width: 639px) {
+            .main-stage {
+                padding: 1rem;
+            }
+
+            .frosted-card {
+                padding: 1.25rem 1.25rem;
+                max-height: calc(100vh - 9.5rem);
+            }
+
+            .tool-heading {
+                margin-bottom: 0.75rem;
+            }
+        }
+
+        /* Card Header Bar */
+        .card-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding-bottom: 0.875rem;
+            margin-bottom: 1.125rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            flex-shrink: 0;
+        }
+
+        .mode-tabs {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+        }
+
+        .mode-tab {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8125rem;
+            letter-spacing: 0.02em;
+            color: #7d8597;
+            background: transparent;
+            border: none;
+            padding: 0;
+            position: relative;
+            transition: color 0.25s ease;
+        }
+
+        .mode-tab:focus {
+            outline: none;
+        }
+
+        .mode-tab:hover,
+        .mode-tab.active {
+            color: #f3f4f6;
+        }
+
+        .mode-tab::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            bottom: -4px;
+            width: 100%;
+            height: 1px;
+            background-color: #f3f4f6;
+            transform: scaleX(0);
+            transform-origin: right;
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .mode-tab.active::after,
+        .mode-tab:hover::after {
+            transform: scaleX(1);
+            transform-origin: left;
+        }
+
+        /* Stacked Fixed-Bounds Tab Body & Crossfade Panels */
+        .card-body {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .tab-panel {
+            position: absolute;
+            inset: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding-right: 0.25rem;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            filter: blur(6px);
+            transform: translateY(4px) scale(0.99);
+            transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                        filter 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                        transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                        visibility 0.3s linear;
+            will-change: opacity, filter, transform;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+        }
+
+        .tab-panel.active {
             opacity: 1;
-            pointer-events: auto; /* Enable clicks when not disabled */
+            visibility: visible;
+            pointer-events: auto;
+            filter: blur(0px);
+            transform: translateY(0) scale(1);
         }
 
-        #downloadButton:not(:disabled):hover {
-            background-color: #218838;
+        .tab-panel::-webkit-scrollbar {
+            width: 5px;
         }
 
-         #downloadButton:disabled {
-             cursor: not-allowed;
-         }
+        .tab-panel::-webkit-scrollbar-track {
+            background: transparent;
+        }
 
-         /* --- Disclosure Styling --- */
-        .disclosure {
-            font-size: 0.8em; /* Smaller font size */
-            color: #a0a0a0;   /* Slightly muted color */
-            margin-top: 25px; /* Space above the disclosure */
-            line-height: 1.4;
-         }
+        .tab-panel::-webkit-scrollbar-thumb {
+            background-color: rgba(255, 255, 255, 0.16);
+            border-radius: 9999px;
+        }
 
+        .tab-panel::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Form Fields & Controls */
+        .field-group {
+            margin-bottom: 1rem;
+        }
+
+        .field-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.45rem;
+        }
+
+        .field-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 0.04em;
+            text-transform: lowercase;
+            color: #94a3b8;
+            user-select: none;
+        }
+
+        .field-meta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #71717a;
+            user-select: none;
+        }
+
+        .field-meta.is-warning {
+            color: #f59e0b;
+        }
+
+        .field-meta.is-error {
+            color: #f87171;
+        }
+
+        .file-input-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* Dropzone */
+        .dropzone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 0.35rem;
+            padding: 1.5rem 1rem;
+            border: 1px dashed rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: border-color 0.22s ease, background-color 0.22s ease;
+            user-select: none;
+        }
+
+        .dropzone:hover,
+        .dropzone:focus-visible {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .dropzone.is-dragover {
+            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .dropzone-title {
+            font-size: 0.8125rem;
+            font-weight: 400;
+            color: #e4e4e7;
+        }
+
+        .dropzone-hint {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #71717a;
+        }
+
+        /* Selected Image Preview Bar */
+        .image-preview {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.875rem;
+            padding: 0.65rem 0.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.025);
+            border-radius: 10px;
+        }
+
+        .image-preview-left {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            min-width: 0;
+        }
+
+        .image-thumb {
+            width: 56px;
+            height: 56px;
+            border-radius: 7px;
+            object-fit: cover;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #08090c;
+            flex-shrink: 0;
+        }
+
+        .image-info {
+            min-width: 0;
+        }
+
+        .image-name {
+            font-size: 0.8125rem;
+            font-weight: 400;
+            color: #f4f4f5;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 17rem;
+        }
+
+        .image-specs {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #71717a;
+            margin-top: 0.15rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .image-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        .inline-link-btn {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #a1a1aa;
+            background: transparent;
+            border: none;
+            padding: 0;
+            transition: color 0.2s ease;
+        }
+
+        .inline-link-btn:hover {
+            color: #f4f4f5;
+        }
+
+        .inline-link-btn:focus {
+            outline: none;
+        }
+
+        /* Monochrome Option Toggle Row */
+        .option-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.55rem 0.75rem;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 9px;
+        }
+
+        .option-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            cursor: pointer;
+            font-size: 0.8125rem;
+            font-weight: 300;
+            color: #d4d4d8;
+            user-select: none;
+        }
+
+        .option-toggle input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.03);
+            display: inline-grid;
+            place-content: center;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+            margin: 0;
+            flex-shrink: 0;
+        }
+
+        .option-toggle input[type="checkbox"]::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            transform: scale(0);
+            transition: transform 0.14s ease;
+            background-color: #f4f4f5;
+        }
+
+        .option-toggle input[type="checkbox"]:checked {
+            border-color: rgba(255, 255, 255, 0.42);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .option-toggle input[type="checkbox"]:checked::before {
+            transform: scale(1);
+        }
+
+        .option-toggle input[type="checkbox"]:focus-visible {
+            outline: 1px solid rgba(255, 255, 255, 0.35);
+            outline-offset: 2px;
+        }
+
+        /* Buttons (exact peter-stewart.com Accept/Decline aesthetic) */
+        .action-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-top: 0.25rem;
+        }
+
+        .btn-primary {
+            padding: 0.55rem 1.05rem;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f4f4f5;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            letter-spacing: 0.02em;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        .btn-primary:focus {
+            outline: none;
+        }
+
+        .btn-ghost {
+            padding: 0.5rem 0.9rem;
+            border-radius: 8px;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #a1a1aa;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            letter-spacing: 0.02em;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: #f4f4f5;
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn-ghost:focus {
+            outline: none;
+        }
+
+        /* Status Line & Result Panels */
+        .status-line {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11.5px;
+            color: #94a3b8;
+            min-height: 1.1em;
+        }
+
+        .status-line.is-success {
+            color: #34d399;
+        }
+
+        .status-line.is-warning {
+            color: #fbbf24;
+        }
+
+        .status-line.is-error {
+            color: #f87171;
+        }
+
+        .result-box {
+            margin-top: 1.125rem;
+            padding: 0.95rem 1rem;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.025);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .result-box.is-success {
+            border-color: rgba(16, 185, 129, 0.28);
+        }
+
+        .result-box.is-warning {
+            border-color: rgba(245, 158, 11, 0.28);
+        }
+
+        .result-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.65rem;
+        }
+
+        .result-badges {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .tag-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: #a1a1aa;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            padding: 0.15rem 0.4rem;
+        }
+
+        .tag-badge.is-verified {
+            color: #34d399;
+            border-color: rgba(16, 185, 129, 0.28);
+        }
+
+        .tag-badge.is-warn {
+            color: #fbbf24;
+            border-color: rgba(245, 158, 11, 0.32);
+        }
+
+        .tag-badge.is-danger {
+            color: #f87171;
+            border-color: rgba(248, 113, 113, 0.35);
+        }
+
+        .result-summary {
+            font-size: 0.8125rem;
+            font-weight: 300;
+            color: #d4d4d8;
+            margin: 0 0 0.75rem;
+        }
+
+        .removed-tags-row {
+            margin-bottom: 0.8rem;
+        }
+
+        .meta-warning {
+            margin: 0 0 0.8rem;
+            padding: 0.6rem 0.75rem;
+            border-radius: 8px;
+            border: 1px solid rgba(245, 158, 11, 0.28);
+            background: rgba(245, 158, 11, 0.06);
+            font-size: 0.75rem;
+            font-weight: 300;
+            color: #fde68a;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .meta-warning-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .result-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        /* Recessed Inspect Output List */
+        .inspect-list {
+            margin: 0 0 0.85rem;
+            padding: 0.75rem 0.85rem;
+            border-radius: 8px;
+            background: rgba(8, 9, 12, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            max-height: 12.5rem;
+            overflow-y: auto;
+            user-select: text;
+            -webkit-user-select: text;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+        }
+
+        .inspect-list::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .inspect-list::-webkit-scrollbar-thumb {
+            background-color: rgba(255, 255, 255, 0.16);
+            border-radius: 9999px;
+        }
+
+        .inspect-clean-note {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: #34d399;
+            margin: 0;
+        }
+
+        .inspect-segment {
+            padding-bottom: 0.65rem;
+            margin-bottom: 0.65rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .inspect-segment:last-child {
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-bottom: none;
+        }
+
+        .inspect-seg-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #e4e4e7;
+            margin-bottom: 0.3rem;
+        }
+
+        .inspect-seg-size {
+            color: #71717a;
+        }
+
+        .inspect-tags {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .inspect-tag-row {
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        .inspect-tag-key {
+            color: #94a3b8;
+            flex-shrink: 0;
+            min-width: 7.2rem;
+        }
+
+        .inspect-tag-val {
+            color: #d4d4d8;
+            word-break: break-word;
+        }
+
+        .inspect-tag-row.is-sensitive .inspect-tag-key {
+            color: #fbbf24;
+        }
+
+        .inspect-tag-row.is-gps .inspect-tag-key,
+        .inspect-tag-row.is-gps .inspect-tag-val {
+            color: #f87171;
+        }
+
+        /* About Panel Styling (matches peter-stewart.com) */
+        .about-body {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            font-size: 0.875rem;
+            font-weight: 300;
+            line-height: 1.625;
+            color: #d4d4d8;
+            margin-bottom: 1.5rem;
+        }
+
+        .about-body p {
+            margin: 0;
+        }
+
+        @media (min-width: 640px) {
+            .about-body {
+                font-size: 15px;
+            }
+        }
+
+        .about-focus {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: #a1a1aa;
+            letter-spacing: 0.025em;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .about-footer-row {
+            margin-top: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Utility */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Bottom-Center Footer Credit (exact peter-stewart.com) */
+        .site-footer {
+            position: fixed;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            text-align: center;
+            white-space: nowrap;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+            pointer-events: none;
+        }
+
+        .footer-credit {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            letter-spacing: 0.04em;
+            color: rgba(148, 163, 184, 0.35);
+        }
     </style>
 </head>
 <body>
 
-    <div class="container">
-        <h1>Image Metadata Remover</h1>
+    <!-- Signature Floating Dots Canvas -->
+    <canvas id="dotsCanvas" class="fixed inset-0 w-full h-full z-0"></canvas>
+    <div class="fixed inset-0 vignette pointer-events-none z-0"></div>
 
-        <input type="file" id="imageUpload" accept="image/jpeg, image/png, image/webp, image/gif, image/bmp">
+    <!-- Top Navigation Bar (Monogram) -->
+    <header class="site-header">
+        <button id="logo-home" type="button" class="logo-ps" aria-label="MetadataRemover Home">
+            ps.
+        </button>
+    </header>
 
-        <label for="imageUpload" class="upload-button">Upload Image</label>
+    <!-- Main 100vh Stage -->
+    <main class="main-stage">
+        <div class="stage-wrapper">
+            <div class="tool-heading">
+                <h1 class="tool-title">MetadataRemover</h1>
+                <p class="tool-subtitle">Strip EXIF &amp; hidden metadata without re-encoding.</p>
+            </div>
 
-        <div id="imagePreview">
-            <img id="preview" src="#" alt="Image Preview" style="display: none;">
+            <div class="frosted-card">
+                <div class="card-topbar">
+                    <div class="mode-tabs" role="tablist" aria-label="MetadataRemover views">
+                        <button id="tab-strip" type="button" class="mode-tab active" data-switch-view="strip" role="tab" aria-selected="true">Strip</button>
+                        <button id="tab-inspect" type="button" class="mode-tab" data-switch-view="inspect" role="tab" aria-selected="false">Inspect</button>
+                        <button id="tab-about" type="button" class="mode-tab" data-switch-view="about" role="tab" aria-selected="false">About</button>
+                    </div>
+                </div>
+
+                <div class="card-body">
+
+                    <!-- 1. STRIP PANEL -->
+                    <section id="view-strip" class="tab-panel active" role="tabpanel" aria-labelledby="tab-strip">
+                        <div class="field-group">
+                            <div class="field-label-row">
+                                <label class="field-label" for="strip-file-input">source image</label>
+                                <span class="field-meta">jpg, png, webp, gif &middot; zero re-encoding</span>
+                            </div>
+
+                            <input id="strip-file-input" class="file-input-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/*">
+
+                            <div id="strip-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload image to strip metadata">
+                                <span class="dropzone-title">Drop an image here, click to browse, or paste (Ctrl+V)</span>
+                                <span class="dropzone-hint">Strips binary metadata segments directly &mdash; pixels stay untouched</span>
+                            </div>
+
+                            <div id="strip-preview" class="image-preview hidden">
+                                <div class="image-preview-left">
+                                    <img id="strip-thumb" class="image-thumb" src="" alt="Selected source preview">
+                                    <div class="image-info">
+                                        <div id="strip-filename" class="image-name"></div>
+                                        <div id="strip-specs" class="image-specs"></div>
+                                    </div>
+                                </div>
+                                <div class="image-actions">
+                                    <button id="strip-replace-btn" type="button" class="inline-link-btn">replace</button>
+                                    <button id="strip-clear-btn" type="button" class="inline-link-btn">clear</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="option-row">
+                            <label class="option-toggle" for="opt-preserve-icc">
+                                <input id="opt-preserve-icc" type="checkbox">
+                                <span>Preserve ICC color profile</span>
+                            </label>
+                            <span class="field-meta">off = empty image</span>
+                        </div>
+
+                        <div class="action-row">
+                            <button id="strip-btn" type="button" class="btn-primary" disabled>Strip Metadata</button>
+                            <span id="strip-status" class="status-line" role="status" aria-live="polite"></span>
+                        </div>
+
+                        <div id="strip-result" class="result-box is-success hidden">
+                            <div class="result-header">
+                                <div class="result-badges">
+                                    <span id="strip-verified-badge" class="tag-badge is-verified">Verified Clean</span>
+                                    <span id="strip-method-badge" class="tag-badge">Lossless Binary</span>
+                                    <span id="strip-saved-badge" class="tag-badge"></span>
+                                </div>
+                            </div>
+
+                            <p id="strip-result-summary" class="result-summary"></p>
+
+                            <div id="strip-removed-tags" class="result-badges removed-tags-row hidden"></div>
+
+                            <div id="strip-orientation-warning" class="meta-warning hidden">
+                                <span id="strip-orientation-text"></span>
+                                <div class="meta-warning-actions">
+                                    <button id="bake-orientation-btn" type="button" class="btn-ghost">Bake orientation (lossless PNG)</button>
+                                </div>
+                            </div>
+
+                            <div class="result-actions">
+                                <a id="download-btn" class="btn-primary" href="#" download>Download Clean Image</a>
+                                <button id="verify-inspect-btn" type="button" class="btn-ghost">Verify in Inspect &rarr;</button>
+                                <button id="inspect-original-btn" type="button" class="btn-ghost">Inspect Original</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. INSPECT PANEL -->
+                    <section id="view-inspect" class="tab-panel" role="tabpanel" aria-labelledby="tab-inspect">
+                        <div class="field-group">
+                            <div class="field-label-row">
+                                <label class="field-label" for="inspect-file-input">inspect image</label>
+                                <span class="field-meta">exif, gps, xmp, iptc, png chunks, trailing data</span>
+                            </div>
+
+                            <input id="inspect-file-input" class="file-input-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/*">
+
+                            <div id="inspect-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload image to inspect metadata">
+                                <span class="dropzone-title">Drop any image here, click to browse, or paste (Ctrl+V)</span>
+                                <span class="dropzone-hint">Reads raw binary segments &amp; IFD headers locally</span>
+                            </div>
+
+                            <div id="inspect-preview" class="image-preview hidden">
+                                <div class="image-preview-left">
+                                    <img id="inspect-thumb" class="image-thumb" src="" alt="Selected inspection preview">
+                                    <div class="image-info">
+                                        <div id="inspect-filename" class="image-name"></div>
+                                        <div id="inspect-specs" class="image-specs"></div>
+                                    </div>
+                                </div>
+                                <div class="image-actions">
+                                    <button id="inspect-replace-btn" type="button" class="inline-link-btn">replace</button>
+                                    <button id="inspect-clear-btn" type="button" class="inline-link-btn">clear</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="action-row">
+                            <span id="inspect-status" class="status-line" role="status" aria-live="polite"></span>
+                        </div>
+
+                        <div id="inspect-result" class="result-box hidden">
+                            <div class="result-header">
+                                <div class="result-badges">
+                                    <span id="inspect-format-badge" class="tag-badge"></span>
+                                    <span id="inspect-clean-badge" class="tag-badge"></span>
+                                    <span id="inspect-gps-badge" class="tag-badge is-danger hidden">GPS Location</span>
+                                </div>
+                            </div>
+
+                            <div id="inspect-list" class="inspect-list"></div>
+
+                            <div class="result-actions">
+                                <button id="send-to-strip-btn" type="button" class="btn-primary hidden">Strip This Image &rarr;</button>
+                                <button id="copy-report-btn" type="button" class="btn-ghost">Copy Report</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 3. ABOUT PANEL -->
+                    <section id="view-about" class="tab-panel" role="tabpanel" aria-labelledby="tab-about">
+                        <div class="about-body">
+                            <p>
+                                MetadataRemover parses binary image containers directly in memory and removes EXIF, GPS coordinates, XMP, IPTC, comments, embedded thumbnails, AI generation text chunks, and trailing post-EOF data—returning an empty image container without re-encoding or degrading a single pixel.
+                            </p>
+                            <p>
+                                For JPEG, PNG/APNG, WebP, and GIF/animated GIF, compressed entropy scans and image frames are copied byte-for-byte. Unsupported formats fall back to lossless PNG pixel export, and every output is automatically re-inspected to verify zero residual metadata.
+                            </p>
+                            <p>
+                                Color-transform tags required for accurate decoding (such as Adobe CMYK APP14) and optional ICC profiles (when enabled) are handled explicitly so your images remain visually identical.
+                            </p>
+                        </div>
+
+                        <div class="about-focus">
+                            Lossless Binary Stripping &middot; Zero Re-encoding &middot; EXIF/GPS/XMP Inspector &middot; Zero-Upload
+                        </div>
+
+                        <div class="about-footer-row">
+                            <span class="field-meta">100% browser-local</span>
+                        </div>
+                    </section>
+
+                </div>
+            </div>
         </div>
+    </main>
 
-        <p id="status">Select an image file to process.</p>
-
-        <button id="downloadButton" disabled>Download Processed Image</button>
-
-        <p class="disclosure">
-            <strong>Privacy Notice:</strong> Image processing is performed entirely locally within your web browser.
-            Your files are never uploaded to or stored on any external server.
-        </p>
-    </div>
+    <!-- Bottom-Center Footer Credit -->
+    <footer class="site-footer">
+        <span class="footer-credit">
+            Designed by 4lch3my&trade; - Copyright 2026
+        </span>
+    </footer>
 
     <script>
-        const imageUpload = document.getElementById('imageUpload');
-        const imagePreviewContainer = document.getElementById('imagePreview');
-        const previewImage = document.getElementById('preview');
-        const statusDisplay = document.getElementById('status');
-        const downloadButton = document.getElementById('downloadButton');
+        /* -----------------------------------------------------------------
+         * Signature Floating Dots Background (Subtle & Crisp)
+         * ----------------------------------------------------------------- */
+        const canvas = document.getElementById('dotsCanvas');
+        const ctx = canvas.getContext('2d');
 
-        let processedBlob = null;
-        let originalFileName = '';
-        let originalFileType = 'image/png'; // Default fallback type
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dots = [];
 
-        // --- Event Listener for File Input Change ---
-        imageUpload.addEventListener('change', (event) => {
-            const files = event.target.files;
-            if (!files || files.length === 0) {
-                statusDisplay.textContent = 'No file selected.';
-                resetApp();
-                return;
+        const mouse = {
+            x: null,
+            y: null,
+            radius: 150
+        };
+
+        class Dot {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                // Calm, understated floating motion
+                this.vx = (Math.random() - 0.5) * 0.35;
+                this.vy = (Math.random() - 0.5) * 0.35;
+                // Clean, small dots without oversized halos
+                this.radius = Math.random() * 1.5 + 0.7;
+                this.alpha = Math.random() * 0.35 + 0.2;
             }
 
-            const file = files[0];
-            originalFileName = file.name;
-            originalFileType = file.type; // Store the original type
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
 
-            // Basic file type check (more robust checks can be added)
-            if (!file.type.startsWith('image/')) {
-                 statusDisplay.textContent = 'Error: Please select an image file.';
-                 resetApp();
-                 return;
+                if (this.x < 0) this.x = width;
+                if (this.x > width) this.x = 0;
+                if (this.y < 0) this.y = height;
+                if (this.y > height) this.y = 0;
             }
 
-            statusDisplay.textContent = 'Processing image...';
-            downloadButton.disabled = true;
-            previewImage.style.display = 'none'; // Hide previous preview
-            processedBlob = null; // Clear previous blob
-
-            const reader = new FileReader();
-
-            // --- Step 1: Read the uploaded file ---
-            reader.onload = function(e) {
-                const img = new Image();
-
-                // --- Step 2: Load the image data into an Image object ---
-                img.onload = function() {
-                    // --- Step 3: Draw the image onto a canvas ---
-                    const canvas = document.createElement('canvas');
-                    canvas.width = img.naturalWidth; // Use natural dimensions for full quality
-                    canvas.height = img.naturalHeight;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-
-                    // --- Step 4: Convert canvas content to a Blob ---
-                    // This step effectively strips metadata.
-                    // Use the original file type if it's supported by canvas.toBlob, otherwise fallback.
-                    // Common supported types: 'image/png', 'image/jpeg', 'image/webp'
-                    let outputType = originalFileType;
-                    if (outputType !== 'image/png' && outputType !== 'image/jpeg' && outputType !== 'image/webp') {
-                        console.warn(`Original type ${outputType} may not be supported by canvas.toBlob. Falling back to PNG.`);
-                        outputType = 'image/png'; // Fallback to PNG for wider compatibility
-                    }
-
-                    canvas.toBlob((blob) => {
-                        if (blob) {
-                            processedBlob = blob;
-
-                            // --- Step 5: Display preview and enable download ---
-                            const previewUrl = URL.createObjectURL(processedBlob);
-                            previewImage.src = previewUrl;
-                            previewImage.style.display = 'block'; // Show the preview
-                            statusDisplay.textContent = 'Image processed. Ready to download.';
-                            downloadButton.disabled = false; // Enable download
-
-                             // Clean up the old Object URL when a new one is created (optional but good practice)
-                             previewImage.addEventListener('load', () => {
-                                 if (previewImage.dataset.previousUrl) {
-                                     URL.revokeObjectURL(previewImage.dataset.previousUrl);
-                                 }
-                                 previewImage.dataset.previousUrl = previewUrl; // Store current URL for future cleanup
-                             }, { once: true });
-
-
-                        } else {
-                             statusDisplay.textContent = 'Error: Could not process the image.';
-                             resetApp();
-                        }
-                    }, outputType, 0.92); // Use original type, quality 0.92 for JPEG/WebP
-
-                };
-
-                img.onerror = function() {
-                    statusDisplay.textContent = 'Error: Could not load the image file.';
-                    resetApp();
-                };
-
-                img.src = e.target.result; // Set source for the Image object
-            };
-
-            reader.onerror = function() {
-                 statusDisplay.textContent = 'Error: Could not read the file.';
-                 resetApp();
-            };
-
-            reader.readAsDataURL(file); // Read file as Data URL
-        });
-
-        // --- Event Listener for Download Button Click ---
-        downloadButton.addEventListener('click', () => {
-            if (!processedBlob) {
-                statusDisplay.textContent = 'Error: No processed image available to download.';
-                return;
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(228, 233, 242, ${this.alpha})`;
+                ctx.fill();
             }
-
-            // Create a temporary link element
-            const link = document.createElement('a');
-
-            // Create an Object URL for the processed blob
-            const url = URL.createObjectURL(processedBlob);
-
-            link.href = url;
-
-            // Suggest a filename for download
-            const nameWithoutExtension = originalFileName.substring(0, originalFileName.lastIndexOf('.')) || originalFileName;
-            let extension = 'png'; // Default extension
-            if (processedBlob.type === 'image/jpeg') extension = 'jpg';
-            if (processedBlob.type === 'image/webp') extension = 'webp';
-            link.download = `${nameWithoutExtension}_stripped.${extension}`;
-
-            // Append link to the body (required for Firefox)
-            document.body.appendChild(link);
-
-            // Programmatically click the link to trigger download
-            link.click();
-
-            // Clean up: remove link and revoke Object URL
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-
-            statusDisplay.textContent = 'Download initiated.';
-        });
-
-        // --- Helper function to reset the state ---
-        function resetApp() {
-            previewImage.style.display = 'none';
-            previewImage.removeAttribute('src');
-            if (previewImage.dataset.previousUrl) {
-                 URL.revokeObjectURL(previewImage.dataset.previousUrl); // Clean up preview URL
-                 delete previewImage.dataset.previousUrl;
-            }
-            downloadButton.disabled = true;
-            processedBlob = null;
-            originalFileName = '';
-            originalFileType = 'image/png';
-            // Reset file input value allows re-uploading the same file
-            imageUpload.value = null;
         }
 
+        function initDots() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const count = Math.min(90, Math.max(45, Math.floor((width * height) / 18000)));
+            dots = [];
+            for (let i = 0; i < count; i++) {
+                dots.push(new Dot());
+            }
+        }
+
+        function drawConnections() {
+            const maxDistance = 135;
+            const maxDistSq = maxDistance * maxDistance;
+
+            for (let i = 0; i < dots.length; i++) {
+                for (let j = i + 1; j < dots.length; j++) {
+                    const dx = dots[i].x - dots[j].x;
+                    const dy = dots[i].y - dots[j].y;
+                    const distSq = dx * dx + dy * dy;
+
+                    if (distSq < maxDistSq) {
+                        const opacity = (1 - distSq / maxDistSq) * 0.11;
+                        ctx.beginPath();
+                        ctx.moveTo(dots[i].x, dots[i].y);
+                        ctx.lineTo(dots[j].x, dots[j].y);
+                        ctx.strokeStyle = `rgba(210, 218, 230, ${opacity})`;
+                        ctx.lineWidth = 0.6;
+                        ctx.stroke();
+                    }
+                }
+
+                // Gentle cursor tether lines
+                if (mouse.x !== null && mouse.y !== null) {
+                    const mdx = dots[i].x - mouse.x;
+                    const mdy = dots[i].y - mouse.y;
+                    const mDistSq = mdx * mdx + mdy * mdy;
+                    const mMaxSq = mouse.radius * mouse.radius;
+
+                    if (mDistSq < mMaxSq) {
+                        const mOpacity = (1 - mDistSq / mMaxSq) * 0.22;
+                        ctx.beginPath();
+                        ctx.moveTo(dots[i].x, dots[i].y);
+                        ctx.lineTo(mouse.x, mouse.y);
+                        ctx.strokeStyle = `rgba(228, 233, 242, ${mOpacity})`;
+                        ctx.lineWidth = 0.7;
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            for (let i = 0; i < dots.length; i++) {
+                dots[i].update();
+                dots[i].draw();
+            }
+
+            drawConnections();
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        window.addEventListener('mouseout', () => {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        window.addEventListener('resize', initDots);
+
+        window.addEventListener('load', function () {
+            initDots();
+            animate();
+        });
     </script>
 
+    <script>
+        (function () {
+            'use strict';
+
+            const utf8Decoder = new TextDecoder('utf-8', { fatal: false });
+            const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+            const ORIENTATION_LABELS = {
+                1: 'Horizontal (normal)',
+                2: 'Mirror horizontal',
+                3: 'Rotate 180',
+                4: 'Mirror vertical',
+                5: 'Mirror horizontal + rotate 270 CW',
+                6: 'Rotate 90 CW',
+                7: 'Mirror horizontal + rotate 90 CW',
+                8: 'Rotate 270 CW'
+            };
+
+            function formatBytesCompact(bytes) {
+                if (bytes < 1024) return `${bytes} B`;
+                if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+                return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+            }
+
+            function asciiSlice(bytes, start, length) {
+                const end = Math.min(bytes.length, start + length);
+                let out = '';
+                for (let i = start; i < end; i++) {
+                    out += String.fromCharCode(bytes[i]);
+                }
+                return out;
+            }
+
+            function startsWithBytes(bytes, prefix, offset) {
+                const base = offset || 0;
+                if (bytes.length < base + prefix.length) return false;
+                for (let i = 0; i < prefix.length; i++) {
+                    if (bytes[base + i] !== prefix[i]) return false;
+                }
+                return true;
+            }
+
+            function startsWithAscii(bytes, str, offset) {
+                const base = offset || 0;
+                if (bytes.length < base + str.length) return false;
+                for (let i = 0; i < str.length; i++) {
+                    if (bytes[base + i] !== str.charCodeAt(i)) return false;
+                }
+                return true;
+            }
+
+            function readU16BE(bytes, off) {
+                return (bytes[off] << 8) | bytes[off + 1];
+            }
+
+            function readU32BE(bytes, off) {
+                return ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0;
+            }
+
+            function readU32LE(bytes, off) {
+                return (bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) | (bytes[off + 3] << 24)) >>> 0;
+            }
+
+            function writeU32LE(bytes, off, val) {
+                bytes[off] = val & 0xff;
+                bytes[off + 1] = (val >>> 8) & 0xff;
+                bytes[off + 2] = (val >>> 16) & 0xff;
+                bytes[off + 3] = (val >>> 24) & 0xff;
+            }
+
+            function concatChunks(chunks) {
+                let total = 0;
+                for (let i = 0; i < chunks.length; i++) {
+                    total += chunks[i].length;
+                }
+                const out = new Uint8Array(total);
+                let offset = 0;
+                for (let i = 0; i < chunks.length; i++) {
+                    out.set(chunks[i], offset);
+                    offset += chunks[i].length;
+                }
+                return out;
+            }
+
+            function truncateText(str, maxLen) {
+                const cleaned = String(str || '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').trim();
+                if (cleaned.length <= maxLen) return cleaned;
+                return cleaned.slice(0, maxLen - 1) + '…';
+            }
+
+            function detectFormat(bytes) {
+                if (!bytes || bytes.length < 4) return 'unknown';
+                if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpeg';
+                if (startsWithBytes(bytes, PNG_SIG, 0)) return 'png';
+                if (bytes.length >= 12 && startsWithAscii(bytes, 'RIFF', 0) && startsWithAscii(bytes, 'WEBP', 8)) return 'webp';
+                if (bytes.length >= 6 && (startsWithAscii(bytes, 'GIF87a', 0) || startsWithAscii(bytes, 'GIF89a', 0))) return 'gif';
+                if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) return 'bmp';
+                return 'unknown';
+            }
+
+            /* -------------------------------------------------------------
+             * Shared TIFF / EXIF IFD Parser
+             * ------------------------------------------------------------- */
+            function parseExifTiff(bytes) {
+                const tags = [];
+                let hasGps = false;
+                let orientation = null;
+
+                if (!bytes || bytes.length < 8) {
+                    return { tags, hasGps, orientation };
+                }
+
+                let tiffStart = 0;
+                if (startsWithBytes(bytes, [0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 0)) {
+                    tiffStart = 6;
+                }
+
+                if (tiffStart + 8 > bytes.length) {
+                    return { tags, hasGps, orientation };
+                }
+
+                let littleEndian;
+                if (bytes[tiffStart] === 0x49 && bytes[tiffStart + 1] === 0x49) {
+                    littleEndian = true;
+                } else if (bytes[tiffStart] === 0x4d && bytes[tiffStart + 1] === 0x4d) {
+                    littleEndian = false;
+                } else {
+                    return { tags, hasGps, orientation };
+                }
+
+                function u16(off) {
+                    if (off < 0 || off + 2 > bytes.length) return null;
+                    return littleEndian
+                        ? (bytes[off] | (bytes[off + 1] << 8))
+                        : ((bytes[off] << 8) | bytes[off + 1]);
+                }
+
+                function u32(off) {
+                    if (off < 0 || off + 4 > bytes.length) return null;
+                    return littleEndian
+                        ? ((bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) | (bytes[off + 3] << 24)) >>> 0)
+                        : (((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0);
+                }
+
+                function i32(off) {
+                    const val = u32(off);
+                    if (val === null) return null;
+                    return val > 0x7fffffff ? val - 0x100000000 : val;
+                }
+
+                if (u16(tiffStart + 2) !== 0x002a) {
+                    return { tags, hasGps, orientation };
+                }
+
+                const TYPE_SIZES = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+                const visited = new Set();
+
+                function readEntryValue(type, count, entryOff) {
+                    const unit = TYPE_SIZES[type];
+                    if (!unit || count === 0 || count > 65536) return null;
+                    const total = unit * count;
+                    let dataOff;
+                    if (total <= 4) {
+                        dataOff = entryOff + 8;
+                    } else {
+                        const rel = u32(entryOff + 8);
+                        if (rel === null) return null;
+                        dataOff = tiffStart + rel;
+                    }
+                    if (dataOff < tiffStart || dataOff + total > bytes.length) return null;
+
+                    if (type === 2) {
+                        let s = '';
+                        for (let i = 0; i < count; i++) {
+                            const c = bytes[dataOff + i];
+                            if (c === 0) break;
+                            s += String.fromCharCode(c);
+                        }
+                        return s.trim();
+                    }
+                    if (type === 3) {
+                        const arr = [];
+                        for (let i = 0; i < count; i++) arr.push(u16(dataOff + i * 2));
+                        return count === 1 ? arr[0] : arr;
+                    }
+                    if (type === 4) {
+                        const arr = [];
+                        for (let i = 0; i < count; i++) arr.push(u32(dataOff + i * 4));
+                        return count === 1 ? arr[0] : arr;
+                    }
+                    if (type === 9) {
+                        const arr = [];
+                        for (let i = 0; i < count; i++) arr.push(i32(dataOff + i * 4));
+                        return count === 1 ? arr[0] : arr;
+                    }
+                    if (type === 5 || type === 10) {
+                        const arr = [];
+                        for (let i = 0; i < count; i++) {
+                            const num = type === 5 ? u32(dataOff + i * 8) : i32(dataOff + i * 8);
+                            const den = type === 5 ? u32(dataOff + i * 8 + 4) : i32(dataOff + i * 8 + 4);
+                            if (num === null || den === null) return null;
+                            arr.push({ num, den, float: den !== 0 ? num / den : 0 });
+                        }
+                        return count === 1 ? arr[0] : arr;
+                    }
+                    return bytes.subarray(dataOff, dataOff + total);
+                }
+
+                function decodeUserComment(raw) {
+                    if (!(raw instanceof Uint8Array) || raw.length <= 8) return '';
+                    const prefix = asciiSlice(raw, 0, 8);
+                    const body = raw.subarray(8);
+                    if (prefix.startsWith('ASCII')) {
+                        return truncateText(utf8Decoder.decode(body), 120);
+                    }
+                    if (prefix.startsWith('UNICODE')) {
+                        let out = '';
+                        for (let i = 0; i + 1 < body.length; i += 2) {
+                            const code = littleEndian
+                                ? (body[i] | (body[i + 1] << 8))
+                                : ((body[i] << 8) | body[i + 1]);
+                            if (code === 0) break;
+                            out += String.fromCharCode(code);
+                        }
+                        return truncateText(out, 120);
+                    }
+                    return truncateText(utf8Decoder.decode(body), 120);
+                }
+
+                const gpsState = {};
+                let exifOffset = null;
+                let gpsOffset = null;
+
+                function parseIfd(relOffset, kind) {
+                    if (relOffset === null || relOffset === 0 || visited.has(relOffset)) return 0;
+                    const ifdOff = tiffStart + relOffset;
+                    if (ifdOff + 2 > bytes.length) return 0;
+                    visited.add(relOffset);
+
+                    const count = u16(ifdOff);
+                    if (count === null || count > 2048 || ifdOff + 2 + count * 12 > bytes.length) return 0;
+
+                    for (let i = 0; i < count; i++) {
+                        const entryOff = ifdOff + 2 + i * 12;
+                        const tag = u16(entryOff);
+                        const type = u16(entryOff + 2);
+                        const valCount = u32(entryOff + 4);
+                        if (tag === null || type === null || valCount === null) continue;
+
+                        if (kind === 'ifd0') {
+                            if (tag === 0x8769) {
+                                const ptr = readEntryValue(type, valCount, entryOff);
+                                if (typeof ptr === 'number') exifOffset = ptr;
+                                continue;
+                            }
+                            if (tag === 0x8825) {
+                                const ptr = readEntryValue(type, valCount, entryOff);
+                                if (typeof ptr === 'number') gpsOffset = ptr;
+                                continue;
+                            }
+                        }
+
+                        const val = readEntryValue(type, valCount, entryOff);
+                        if (val === null || val === '') continue;
+
+                        if (kind === 'ifd0') {
+                            if (tag === 0x010f) tags.push({ key: 'Make', value: truncateText(val, 100), sensitive: false });
+                            else if (tag === 0x0110) tags.push({ key: 'Model', value: truncateText(val, 100), sensitive: false });
+                            else if (tag === 0x0112 && typeof val === 'number') {
+                                orientation = val;
+                                const label = ORIENTATION_LABELS[val] || 'Unknown';
+                                tags.push({ key: 'Orientation', value: `${val} (${label})`, sensitive: false });
+                            }
+                            else if (tag === 0x0131) tags.push({ key: 'Software', value: truncateText(val, 100), sensitive: true });
+                            else if (tag === 0x0132) tags.push({ key: 'DateTime', value: truncateText(val, 64), sensitive: true });
+                            else if (tag === 0x013b) tags.push({ key: 'Artist', value: truncateText(val, 100), sensitive: true });
+                            else if (tag === 0x010e) tags.push({ key: 'ImageDescription', value: truncateText(val, 120), sensitive: false });
+                            else if (tag === 0x8298) tags.push({ key: 'Copyright', value: truncateText(val, 120), sensitive: true });
+                        } else if (kind === 'exif') {
+                            if (tag === 0x9003) tags.push({ key: 'DateTimeOriginal', value: truncateText(val, 64), sensitive: true });
+                            else if (tag === 0x9004) tags.push({ key: 'DateTimeDigitized', value: truncateText(val, 64), sensitive: true });
+                            else if (tag === 0xa430) tags.push({ key: 'CameraOwnerName', value: truncateText(val, 100), sensitive: true });
+                            else if (tag === 0xa431) tags.push({ key: 'BodySerialNumber', value: truncateText(val, 100), sensitive: true });
+                            else if (tag === 0xa433) tags.push({ key: 'LensMake', value: truncateText(val, 100), sensitive: false });
+                            else if (tag === 0xa434) tags.push({ key: 'LensModel', value: truncateText(val, 100), sensitive: false });
+                            else if (tag === 0x829a && val && typeof val.float === 'number') {
+                                const s = val.float > 0 && val.float < 1
+                                    ? `1/${Math.round(1 / val.float)} s`
+                                    : `${Number(val.float.toFixed(3))} s`;
+                                tags.push({ key: 'ExposureTime', value: s, sensitive: false });
+                            } else if (tag === 0x829d && val && typeof val.float === 'number') {
+                                tags.push({ key: 'FNumber', value: `f/${Number(val.float.toFixed(2))}`, sensitive: false });
+                            } else if (tag === 0x8827) {
+                                const iso = Array.isArray(val) ? val[0] : val;
+                                tags.push({ key: 'ISO', value: String(iso), sensitive: false });
+                            } else if (tag === 0x920a && val && typeof val.float === 'number') {
+                                tags.push({ key: 'FocalLength', value: `${Number(val.float.toFixed(1))} mm`, sensitive: false });
+                            } else if (tag === 0x927c) {
+                                tags.push({ key: 'MakerNote', value: `${valCount} bytes`, sensitive: true });
+                            } else if (tag === 0x9286) {
+                                const uc = decodeUserComment(val);
+                                if (uc) tags.push({ key: 'UserComment', value: uc, sensitive: true });
+                            }
+                        } else if (kind === 'gps') {
+                            hasGps = true;
+                            if (tag === 0x0001) gpsState.latRef = String(val).toUpperCase();
+                            else if (tag === 0x0002 && Array.isArray(val) && val.length >= 3) gpsState.lat = val;
+                            else if (tag === 0x0003) gpsState.lonRef = String(val).toUpperCase();
+                            else if (tag === 0x0004 && Array.isArray(val) && val.length >= 3) gpsState.lon = val;
+                            else if (tag === 0x0005) gpsState.altRef = val instanceof Uint8Array ? val[0] : Number(val);
+                            else if (tag === 0x0006 && val && typeof val.float === 'number') gpsState.alt = val.float;
+                            else if (tag === 0x001d) gpsState.dateStamp = truncateText(val, 32);
+                        }
+                    }
+
+                    const nextOff = ifdOff + 2 + count * 12;
+                    if (nextOff + 4 <= bytes.length) {
+                        return u32(nextOff) || 0;
+                    }
+                    return 0;
+                }
+
+                const firstIfd = u32(tiffStart + 4);
+                const ifd1Offset = parseIfd(firstIfd, 'ifd0');
+
+                if (exifOffset !== null) {
+                    parseIfd(exifOffset, 'exif');
+                }
+                if (gpsOffset !== null) {
+                    parseIfd(gpsOffset, 'gps');
+                }
+
+                if (ifd1Offset && ifd1Offset > 0 && tiffStart + ifd1Offset + 2 <= bytes.length) {
+                    tags.push({ key: 'Embedded Thumbnail', value: 'IFD1 present', sensitive: false });
+                }
+
+                if (gpsState.lat && gpsState.lon) {
+                    const dmsToDec = (dms, ref) => {
+                        const deg = dms[0].float + dms[1].float / 60 + dms[2].float / 3600;
+                        return (ref === 'S' || ref === 'W') ? -deg : deg;
+                    };
+                    const latDec = dmsToDec(gpsState.lat, gpsState.latRef || 'N');
+                    const lonDec = dmsToDec(gpsState.lon, gpsState.lonRef || 'E');
+                    tags.unshift({
+                        key: 'GPS Coordinates',
+                        value: `${latDec.toFixed(6)}, ${lonDec.toFixed(6)}`,
+                        sensitive: true,
+                        isGps: true
+                    });
+                } else if (hasGps) {
+                    tags.unshift({
+                        key: 'GPS Sub-IFD',
+                        value: 'Present',
+                        sensitive: true,
+                        isGps: true
+                    });
+                }
+
+                if (typeof gpsState.alt === 'number') {
+                    const signedAlt = gpsState.altRef === 1 ? -gpsState.alt : gpsState.alt;
+                    tags.push({ key: 'GPS Altitude', value: `${signedAlt.toFixed(1)} m`, sensitive: true, isGps: true });
+                }
+                if (gpsState.dateStamp) {
+                    tags.push({ key: 'GPS Date', value: gpsState.dateStamp, sensitive: true, isGps: true });
+                }
+
+                return { tags, hasGps, orientation };
+            }
+
+            /* -------------------------------------------------------------
+             * Shared XMP Quick Parser
+             * ------------------------------------------------------------- */
+            function parseXmpSnippet(bytes) {
+                const text = utf8Decoder.decode(bytes);
+                const tags = [];
+                const fields = [
+                    'xmp:CreatorTool',
+                    'xmp:CreateDate',
+                    'xmp:ModifyDate',
+                    'photoshop:Credit',
+                    'photoshop:City',
+                    'photoshop:Country',
+                    'dc:creator',
+                    'dc:description',
+                    'dc:rights',
+                    'tiff:Make',
+                    'tiff:Model',
+                    'pdf:Producer'
+                ];
+
+                for (let i = 0; i < fields.length; i++) {
+                    const field = fields[i];
+                    const escaped = field.replace(':', '\\:');
+                    const attrRe = new RegExp(`${escaped}="([^"]{1,240})"`, 'i');
+                    const attrMatch = attrRe.exec(text);
+                    if (attrMatch && attrMatch[1]) {
+                        tags.push({ key: field, value: truncateText(attrMatch[1], 120), sensitive: true });
+                        continue;
+                    }
+                    const elemRe = new RegExp(`<${escaped}\\b[^>]*>([\\s\\S]{0,400}?)<\\/${escaped}>`, 'i');
+                    const elemMatch = elemRe.exec(text);
+                    if (elemMatch && elemMatch[1]) {
+                        let inner = elemMatch[1];
+                        const liMatch = /<rdf:li\b[^>]*>([^<]{1,240})<\/rdf:li>/i.exec(inner);
+                        if (liMatch && liMatch[1]) {
+                            inner = liMatch[1];
+                        } else {
+                            inner = inner.replace(/<[^>]+>/g, ' ');
+                        }
+                        const cleaned = truncateText(inner, 120);
+                        if (cleaned) {
+                            tags.push({ key: field, value: cleaned, sensitive: true });
+                        }
+                    }
+                }
+
+                if (tags.length === 0 && text.trim().length > 0) {
+                    tags.push({ key: 'XMP Packet', value: `${bytes.length} bytes XML`, sensitive: true });
+                }
+                return tags;
+            }
+
+            /* -------------------------------------------------------------
+             * JPEG Binary Inspector & Stripper
+             * ------------------------------------------------------------- */
+            function processJpeg(bytes, options) {
+                const stripMode = Boolean(options && options.strip);
+                const preserveIcc = Boolean(options && options.preserveIcc);
+                const segments = [];
+                const kept = [];
+                const len = bytes.length;
+                let hasGps = false;
+                let orientation = null;
+                let hasSof = false;
+                let hasSos = false;
+                let sawEoi = false;
+
+                if (len < 2 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+                    throw new Error('Invalid JPEG header.');
+                }
+
+                if (stripMode) {
+                    kept.push(new Uint8Array([0xff, 0xd8]));
+                }
+
+                let pos = 2;
+                while (pos < len) {
+                    if (bytes[pos] !== 0xff) {
+                        throw new Error('Malformed JPEG marker stream.');
+                    }
+                    while (pos < len && bytes[pos] === 0xff) {
+                        pos++;
+                    }
+                    if (pos >= len) {
+                        throw new Error('Truncated JPEG marker.');
+                    }
+
+                    const marker = bytes[pos++];
+
+                    if (marker === 0x00) {
+                        throw new Error('Unexpected stuffed byte outside JPEG scan.');
+                    }
+
+                    // Standalone markers
+                    if (marker === 0xd9) { // EOI
+                        sawEoi = true;
+                        if (stripMode) {
+                            kept.push(new Uint8Array([0xff, 0xd9]));
+                        }
+                        const trailing = len - pos;
+                        if (trailing > 0) {
+                            segments.push({
+                                id: 'TRAILING',
+                                name: 'Trailing EOF Data',
+                                category: 'Trailing',
+                                size: trailing,
+                                sensitive: true,
+                                tags: [{ key: 'Bytes after EOI', value: formatBytesCompact(trailing), sensitive: true }]
+                            });
+                        }
+                        break;
+                    }
+
+                    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0xd8) {
+                        if (stripMode) {
+                            kept.push(new Uint8Array([0xff, marker]));
+                        }
+                        continue;
+                    }
+
+                    if (pos + 2 > len) {
+                        throw new Error('Truncated JPEG segment length.');
+                    }
+
+                    const segLen = readU16BE(bytes, pos);
+                    if (segLen < 2 || pos + segLen > len) {
+                        throw new Error('Invalid JPEG segment length.');
+                    }
+
+                    const payload = bytes.subarray(pos + 2, pos + segLen);
+                    const rawSeg = bytes.subarray(pos, pos + segLen);
+                    const totalSegBytes = 2 + segLen;
+                    pos += segLen;
+
+                    if (marker === 0xda) { // SOS
+                        hasSos = true;
+                        const scanStart = pos;
+                        while (pos < len) {
+                            if (bytes[pos] === 0xff) {
+                                if (pos + 1 >= len) {
+                                    throw new Error('Truncated JPEG scan data.');
+                                }
+                                const next = bytes[pos + 1];
+                                if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) {
+                                    pos += 2;
+                                } else if (next === 0xff) {
+                                    pos += 1;
+                                } else {
+                                    break;
+                                }
+                            } else {
+                                pos++;
+                            }
+                        }
+                        if (stripMode) {
+                            kept.push(new Uint8Array([0xff, 0xda]));
+                            kept.push(rawSeg);
+                            kept.push(bytes.subarray(scanStart, pos));
+                        }
+                        continue;
+                    }
+
+                    if (marker === 0xfe) { // COM
+                        const commentText = truncateText(utf8Decoder.decode(payload), 140);
+                        segments.push({
+                            id: 'COM',
+                            name: 'COM · JPEG Comment',
+                            category: 'Comment',
+                            size: totalSegBytes,
+                            sensitive: true,
+                            tags: [{ key: 'Comment', value: commentText || `${payload.length} bytes`, sensitive: true }]
+                        });
+                        continue;
+                    }
+
+                    if (marker >= 0xe0 && marker <= 0xef) {
+                        const appNum = marker - 0xe0;
+
+                        if (marker === 0xee && startsWithAscii(payload, 'Adobe', 0) && payload.length >= 12) {
+                            const colorTransform = payload[11];
+                            if (colorTransform !== 1) {
+                                // Preserve RGB/CMYK/YCCK Adobe transform marker to avoid inverted/corrupted colors
+                                if (stripMode) {
+                                    kept.push(new Uint8Array([0xff, marker]));
+                                    kept.push(rawSeg);
+                                }
+                                continue;
+                            }
+                            segments.push({
+                                id: 'APP14',
+                                name: 'APP14 · Adobe',
+                                category: 'APP14',
+                                size: totalSegBytes,
+                                sensitive: false,
+                                tags: [{ key: 'ColorTransform', value: '1 (YCbCr)', sensitive: false }]
+                            });
+                            continue;
+                        }
+
+                        if (marker === 0xe2 && startsWithAscii(payload, 'ICC_PROFILE\0', 0)) {
+                            const chunkSeq = payload.length >= 14 ? `${payload[12]}/${payload[13]}` : '1/1';
+                            if (stripMode && preserveIcc) {
+                                kept.push(new Uint8Array([0xff, marker]));
+                                kept.push(rawSeg);
+                                continue;
+                            }
+                            segments.push({
+                                id: 'APP2-ICC',
+                                name: 'APP2 · ICC Color Profile',
+                                category: 'ICC',
+                                isIcc: true,
+                                size: totalSegBytes,
+                                sensitive: false,
+                                tags: [{ key: 'ICC Chunk', value: `${chunkSeq} (${formatBytesCompact(payload.length)})`, sensitive: false }]
+                            });
+                            continue;
+                        }
+
+                        if (marker === 0xe1 && startsWithBytes(payload, [0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 0)) {
+                            const parsed = parseExifTiff(payload);
+                            if (parsed.hasGps) hasGps = true;
+                            if (parsed.orientation !== null && orientation === null) {
+                                orientation = parsed.orientation;
+                            }
+                            segments.push({
+                                id: 'APP1-EXIF',
+                                name: 'APP1 · EXIF',
+                                category: 'EXIF',
+                                size: totalSegBytes,
+                                sensitive: parsed.hasGps || parsed.tags.some((t) => t.sensitive),
+                                tags: parsed.tags.length ? parsed.tags : [{ key: 'EXIF Block', value: formatBytesCompact(payload.length), sensitive: false }]
+                            });
+                            continue;
+                        }
+
+                        if (marker === 0xe1 && startsWithAscii(payload, 'http://ns.adobe.com/xap/1.0/\0', 0)) {
+                            const xmpBody = payload.subarray(29);
+                            const xmpTags = parseXmpSnippet(xmpBody);
+                            segments.push({
+                                id: 'APP1-XMP',
+                                name: 'APP1 · XMP',
+                                category: 'XMP',
+                                size: totalSegBytes,
+                                sensitive: true,
+                                tags: xmpTags
+                            });
+                            continue;
+                        }
+
+                        if (marker === 0xe1 && startsWithAscii(payload, 'http://ns.adobe.com/xmp/extension/\0', 0)) {
+                            segments.push({
+                                id: 'APP1-XMP-EXT',
+                                name: 'APP1 · Extended XMP',
+                                category: 'XMP',
+                                size: totalSegBytes,
+                                sensitive: true,
+                                tags: [{ key: 'Extended XMP', value: formatBytesCompact(payload.length), sensitive: true }]
+                            });
+                            continue;
+                        }
+
+                        if (marker === 0xe0 && startsWithAscii(payload, 'JFIF\0', 0)) {
+                            const densityUnit = payload.length >= 8 ? payload[7] : 0;
+                            const xDensity = payload.length >= 10 ? readU16BE(payload, 8) : 0;
+                            const yDensity = payload.length >= 12 ? readU16BE(payload, 10) : 0;
+                            const unitName = densityUnit === 1 ? 'DPI' : (densityUnit === 2 ? 'DPCM' : 'ratio');
+                            segments.push({
+                                id: 'APP0',
+                                name: 'APP0 · JFIF',
+                                category: 'APP0',
+                                size: totalSegBytes,
+                                sensitive: false,
+                                tags: [{ key: 'Density', value: `${xDensity}×${yDensity} (${unitName})`, sensitive: false }]
+                            });
+                            continue;
+                        }
+
+                        if (marker === 0xed && startsWithAscii(payload, 'Photoshop 3.0\0', 0)) {
+                            segments.push({
+                                id: 'APP13',
+                                name: 'APP13 · Photoshop IRB / IPTC',
+                                category: 'IPTC',
+                                size: totalSegBytes,
+                                sensitive: true,
+                                tags: [{ key: 'IPTC / IRB', value: formatBytesCompact(payload.length), sensitive: true }]
+                            });
+                            continue;
+                        }
+
+                        const asciiTag = truncateText(asciiSlice(payload, 0, 16), 16);
+                        segments.push({
+                            id: `APP${appNum}`,
+                            name: `APP${appNum} · Application Segment`,
+                            category: `APP${appNum}`,
+                            size: totalSegBytes,
+                            sensitive: false,
+                            tags: [{ key: 'Header', value: asciiTag || formatBytesCompact(payload.length), sensitive: false }]
+                        });
+                        continue;
+                    }
+
+                    // Keep coding / frame tables verbatim
+                    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+                        hasSof = true;
+                    }
+                    if (stripMode) {
+                        kept.push(new Uint8Array([0xff, marker]));
+                        kept.push(rawSeg);
+                    }
+                }
+
+                if (stripMode) {
+                    if (!hasSof || !hasSos) {
+                        throw new Error('Invalid or incomplete JPEG image stream.');
+                    }
+                    if (!sawEoi) {
+                        kept.push(new Uint8Array([0xff, 0xd9]));
+                    }
+                }
+
+                return {
+                    format: 'jpeg',
+                    segments,
+                    hasGps,
+                    orientation,
+                    bytes: stripMode ? concatChunks(kept) : null
+                };
+            }
+
+            /* -------------------------------------------------------------
+             * PNG Binary Inspector & Stripper
+             * ------------------------------------------------------------- */
+            const PNG_ALWAYS_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'acTL', 'fcTL', 'fdAT']);
+            const PNG_COLOR_CHUNKS = new Set(['iCCP', 'sRGB', 'gAMA', 'cHRM', 'cICP']);
+
+            function processPng(bytes, options) {
+                const stripMode = Boolean(options && options.strip);
+                const preserveIcc = Boolean(options && options.preserveIcc);
+                const segments = [];
+                const kept = [];
+                let hasGps = false;
+                let orientation = null;
+                let hasIhdr = false;
+                let hasIdat = false;
+                let hasIend = false;
+
+                if (!startsWithBytes(bytes, PNG_SIG, 0)) {
+                    throw new Error('Invalid PNG signature.');
+                }
+
+                if (stripMode) {
+                    kept.push(bytes.subarray(0, 8));
+                }
+
+                let pos = 8;
+                while (pos + 12 <= bytes.length) {
+                    const chunkLen = readU32BE(bytes, pos);
+                    const type = asciiSlice(bytes, pos + 4, 4);
+                    const chunkTotal = 12 + chunkLen;
+                    if (chunkLen > 0x7fffffff || pos + chunkTotal > bytes.length) {
+                        throw new Error(`Truncated PNG ${type} chunk.`);
+                    }
+
+                    const data = bytes.subarray(pos + 8, pos + 8 + chunkLen);
+                    const fullChunk = bytes.subarray(pos, pos + chunkTotal);
+                    pos += chunkTotal;
+
+                    if (type === 'IHDR') hasIhdr = true;
+                    if (type === 'IDAT') hasIdat = true;
+                    if (type === 'IEND') hasIend = true;
+
+                    if (PNG_ALWAYS_KEEP.has(type)) {
+                        if (stripMode) kept.push(fullChunk);
+                        if (type === 'IEND') {
+                            const trailing = bytes.length - pos;
+                            if (trailing > 0) {
+                                segments.push({
+                                    id: 'TRAILING',
+                                    name: 'Trailing EOF Data',
+                                    category: 'Trailing',
+                                    size: trailing,
+                                    sensitive: true,
+                                    tags: [{ key: 'Bytes after IEND', value: formatBytesCompact(trailing), sensitive: true }]
+                                });
+                            }
+                            break;
+                        }
+                        continue;
+                    }
+
+                    if (PNG_COLOR_CHUNKS.has(type)) {
+                        if (stripMode && preserveIcc) {
+                            kept.push(fullChunk);
+                            continue;
+                        }
+                        let summaryVal = `${chunkLen} bytes`;
+                        if (type === 'iCCP') {
+                            const nul = data.indexOf(0);
+                            const profileName = nul > 0 ? asciiSlice(data, 0, nul) : 'Embedded profile';
+                            summaryVal = `${profileName} (${formatBytesCompact(chunkLen)})`;
+                        }
+                        segments.push({
+                            id: `PNG-${type}`,
+                            name: `${type} · Color Profile`,
+                            category: 'ICC',
+                            isIcc: true,
+                            size: chunkTotal,
+                            sensitive: false,
+                            tags: [{ key: type, value: summaryVal, sensitive: false }]
+                        });
+                        continue;
+                    }
+
+                    // Ancillary metadata chunks -> inspect & strip
+                    if (type === 'eXIf') {
+                        const parsed = parseExifTiff(data);
+                        if (parsed.hasGps) hasGps = true;
+                        if (parsed.orientation !== null && orientation === null) {
+                            orientation = parsed.orientation;
+                        }
+                        segments.push({
+                            id: 'PNG-eXIf',
+                            name: 'eXIf · EXIF Metadata',
+                            category: 'EXIF',
+                            size: chunkTotal,
+                            sensitive: parsed.hasGps || parsed.tags.some((t) => t.sensitive),
+                            tags: parsed.tags.length ? parsed.tags : [{ key: 'EXIF Chunk', value: formatBytesCompact(chunkLen), sensitive: false }]
+                        });
+                    } else if (type === 'tEXt') {
+                        const nul = data.indexOf(0);
+                        const key = nul >= 0 ? asciiSlice(data, 0, nul) : 'Text';
+                        const val = nul >= 0 ? truncateText(utf8Decoder.decode(data.subarray(nul + 1)), 160) : '';
+                        const isSensitive = /author|copyright|software|comment|prompt|parameters|workflow|source|date/i.test(key);
+                        segments.push({
+                            id: `PNG-tEXt-${key}`,
+                            name: 'tEXt · Text Chunk',
+                            category: 'Text',
+                            size: chunkTotal,
+                            sensitive: isSensitive,
+                            tags: [{ key: key || 'tEXt', value: val || '(empty)', sensitive: isSensitive }]
+                        });
+                    } else if (type === 'iTXt') {
+                        const nul = data.indexOf(0);
+                        const key = nul >= 0 ? asciiSlice(data, 0, nul) : 'iTXt';
+                        let tags = [];
+                        if (nul >= 0 && nul + 3 <= data.length) {
+                            const compFlag = data[nul + 1];
+                            let p = nul + 3;
+                            const langNul = data.indexOf(0, p);
+                            p = langNul >= 0 ? langNul + 1 : data.length;
+                            const transNul = data.indexOf(0, p);
+                            p = transNul >= 0 ? transNul + 1 : data.length;
+                            const body = data.subarray(p);
+                            if (compFlag === 0 && key === 'XML:com.adobe.xmp') {
+                                tags = parseXmpSnippet(body);
+                            } else if (compFlag === 0) {
+                                tags = [{ key: key || 'iTXt', value: truncateText(utf8Decoder.decode(body), 160) || '(empty)', sensitive: true }];
+                            } else {
+                                tags = [{ key: key || 'iTXt', value: `Compressed (${formatBytesCompact(body.length)})`, sensitive: true }];
+                            }
+                        }
+                        segments.push({
+                            id: `PNG-iTXt-${key}`,
+                            name: key === 'XML:com.adobe.xmp' ? 'iTXt · XMP Metadata' : 'iTXt · International Text',
+                            category: key === 'XML:com.adobe.xmp' ? 'XMP' : 'Text',
+                            size: chunkTotal,
+                            sensitive: true,
+                            tags: tags.length ? tags : [{ key, value: formatBytesCompact(chunkLen), sensitive: true }]
+                        });
+                    } else if (type === 'zTXt') {
+                        const nul = data.indexOf(0);
+                        const key = nul >= 0 ? asciiSlice(data, 0, nul) : 'zTXt';
+                        segments.push({
+                            id: `PNG-zTXt-${key}`,
+                            name: 'zTXt · Compressed Text',
+                            category: 'Text',
+                            size: chunkTotal,
+                            sensitive: true,
+                            tags: [{ key: key || 'zTXt', value: `Compressed (${formatBytesCompact(chunkLen)})`, sensitive: true }]
+                        });
+                    } else if (type === 'tIME' && data.length >= 7) {
+                        const yr = readU16BE(data, 0);
+                        const pad2 = (n) => String(n).padStart(2, '0');
+                        const stamp = `${yr}-${pad2(data[2])}-${pad2(data[3])} ${pad2(data[4])}:${pad2(data[5])}:${pad2(data[6])} UTC`;
+                        segments.push({
+                            id: 'PNG-tIME',
+                            name: 'tIME · Modification Time',
+                            category: 'Time',
+                            size: chunkTotal,
+                            sensitive: true,
+                            tags: [{ key: 'Timestamp', value: stamp, sensitive: true }]
+                        });
+                    } else if (type === 'pHYs' && data.length >= 9) {
+                        const x = readU32BE(data, 0);
+                        const y = readU32BE(data, 4);
+                        const unit = data[8];
+                        const val = unit === 1
+                            ? `${Math.round(x * 0.0254)}×${Math.round(y * 0.0254)} DPI`
+                            : `${x}×${y} ratio`;
+                        segments.push({
+                            id: 'PNG-pHYs',
+                            name: 'pHYs · Physical Dimensions',
+                            category: 'Chunk',
+                            size: chunkTotal,
+                            sensitive: false,
+                            tags: [{ key: 'Resolution', value: val, sensitive: false }]
+                        });
+                    } else {
+                        segments.push({
+                            id: `PNG-${type}`,
+                            name: `${type} · Ancillary Chunk`,
+                            category: 'Chunk',
+                            size: chunkTotal,
+                            sensitive: false,
+                            tags: [{ key: 'Chunk Size', value: formatBytesCompact(chunkLen), sensitive: false }]
+                        });
+                    }
+                }
+
+                if (stripMode && (!hasIhdr || !hasIdat || !hasIend)) {
+                    throw new Error('Invalid or incomplete PNG chunk structure.');
+                }
+
+                return {
+                    format: 'png',
+                    segments,
+                    hasGps,
+                    orientation,
+                    bytes: stripMode ? concatChunks(kept) : null
+                };
+            }
+
+            /* -------------------------------------------------------------
+             * WebP Binary Inspector & Stripper
+             * ------------------------------------------------------------- */
+            const WEBP_VISUAL_CHUNKS = new Set(['VP8 ', 'VP8L', 'ALPH', 'ANIM', 'ANMF']);
+
+            function processWebp(bytes, options) {
+                const stripMode = Boolean(options && options.strip);
+                const preserveIcc = Boolean(options && options.preserveIcc);
+                const segments = [];
+                let hasGps = false;
+                let orientation = null;
+
+                if (bytes.length < 12 || !startsWithAscii(bytes, 'RIFF', 0) || !startsWithAscii(bytes, 'WEBP', 8)) {
+                    throw new Error('Invalid WebP RIFF header.');
+                }
+
+                const riffSize = readU32LE(bytes, 4);
+                const riffEnd = Math.min(bytes.length, 8 + riffSize);
+                if (bytes.length > 8 + riffSize) {
+                    const trailing = bytes.length - (8 + riffSize);
+                    segments.push({
+                        id: 'TRAILING',
+                        name: 'Trailing EOF Data',
+                        category: 'Trailing',
+                        size: trailing,
+                        sensitive: true,
+                        tags: [{ key: 'Bytes after RIFF', value: formatBytesCompact(trailing), sensitive: true }]
+                    });
+                }
+
+                let vp8xChunk = null;
+                let hasIccpKept = false;
+                const keptChunks = [];
+
+                let pos = 12;
+                while (pos + 8 <= riffEnd) {
+                    const fourcc = asciiSlice(bytes, pos, 4);
+                    const chunkSize = readU32LE(bytes, pos + 4);
+                    const paddedSize = chunkSize + (chunkSize & 1);
+                    if (pos + 8 + chunkSize > riffEnd) {
+                        throw new Error(`Truncated WebP chunk (${fourcc}).`);
+                    }
+                    const data = bytes.subarray(pos + 8, pos + 8 + chunkSize);
+                    const rawEnd = Math.min(riffEnd, pos + 8 + paddedSize);
+                    const rawWithHeader = bytes.subarray(pos, rawEnd);
+                    pos = rawEnd;
+
+                    if (fourcc === 'VP8X') {
+                        vp8xChunk = new Uint8Array(rawWithHeader);
+                        continue;
+                    }
+
+                    if (WEBP_VISUAL_CHUNKS.has(fourcc)) {
+                        keptChunks.push({ fourcc, raw: rawWithHeader });
+                        continue;
+                    }
+
+                    if (fourcc === 'ICCP') {
+                        if (stripMode && preserveIcc) {
+                            hasIccpKept = true;
+                            keptChunks.push({ fourcc, raw: rawWithHeader });
+                            continue;
+                        }
+                        segments.push({
+                            id: 'WEBP-ICCP',
+                            name: 'ICCP · ICC Color Profile',
+                            category: 'ICC',
+                            isIcc: true,
+                            size: 8 + paddedSize,
+                            sensitive: false,
+                            tags: [{ key: 'Profile Size', value: formatBytesCompact(chunkSize), sensitive: false }]
+                        });
+                        continue;
+                    }
+
+                    if (fourcc === 'EXIF') {
+                        const parsed = parseExifTiff(data);
+                        if (parsed.hasGps) hasGps = true;
+                        if (parsed.orientation !== null && orientation === null) {
+                            orientation = parsed.orientation;
+                        }
+                        segments.push({
+                            id: 'WEBP-EXIF',
+                            name: 'EXIF · EXIF Metadata',
+                            category: 'EXIF',
+                            size: 8 + paddedSize,
+                            sensitive: parsed.hasGps || parsed.tags.some((t) => t.sensitive),
+                            tags: parsed.tags.length ? parsed.tags : [{ key: 'EXIF Chunk', value: formatBytesCompact(chunkSize), sensitive: false }]
+                        });
+                        continue;
+                    }
+
+                    if (fourcc === 'XMP ') {
+                        const xmpTags = parseXmpSnippet(data);
+                        segments.push({
+                            id: 'WEBP-XMP',
+                            name: 'XMP · XMP Metadata',
+                            category: 'XMP',
+                            size: 8 + paddedSize,
+                            sensitive: true,
+                            tags: xmpTags
+                        });
+                        continue;
+                    }
+
+                    segments.push({
+                        id: `WEBP-${fourcc}`,
+                        name: `${fourcc} · Unknown Chunk`,
+                        category: 'Chunk',
+                        size: 8 + paddedSize,
+                        sensitive: false,
+                        tags: [{ key: 'Chunk Size', value: formatBytesCompact(chunkSize), sensitive: false }]
+                    });
+                }
+
+                let outputBytes = null;
+                if (stripMode) {
+                    const hasFrame = keptChunks.some((c) => c.fourcc === 'VP8 ' || c.fourcc === 'VP8L' || c.fourcc === 'ANMF');
+                    if (!hasFrame) {
+                        throw new Error('Invalid or incomplete WebP bitstream.');
+                    }
+
+                    const outParts = [new Uint8Array(12)]; // RIFF header placeholder
+                    outParts[0].set([0x52, 0x49, 0x46, 0x46], 0); // RIFF
+                    outParts[0].set([0x57, 0x45, 0x42, 0x50], 8); // WEBP
+
+                    if (vp8xChunk && vp8xChunk.length >= 18) {
+                        let flags = vp8xChunk[8];
+                        flags &= ~0x08; // Clear EXIF flag
+                        flags &= ~0x04; // Clear XMP flag
+                        if (!hasIccpKept) {
+                            flags &= ~0x20; // Clear ICCP flag
+                        }
+                        vp8xChunk[8] = flags;
+
+                        const isSingleSimple = keptChunks.length === 1 &&
+                            (keptChunks[0].fourcc === 'VP8 ' || keptChunks[0].fourcc === 'VP8L');
+                        if (!(flags === 0 && isSingleSimple)) {
+                            outParts.push(vp8xChunk);
+                        }
+                    }
+
+                    for (let i = 0; i < keptChunks.length; i++) {
+                        // Ensure even padding on each chunk in case input lacked trailing pad byte
+                        const chunk = keptChunks[i].raw;
+                        outParts.push(chunk);
+                        if (chunk.length & 1) {
+                            outParts.push(new Uint8Array([0x00]));
+                        }
+                    }
+
+                    outputBytes = concatChunks(outParts);
+                    writeU32LE(outputBytes, 4, outputBytes.length - 8);
+                }
+
+                return {
+                    format: 'webp',
+                    segments,
+                    hasGps,
+                    orientation,
+                    bytes: outputBytes
+                };
+            }
+
+            /* -------------------------------------------------------------
+             * GIF87a / GIF89a Binary Inspector & Stripper
+             * ------------------------------------------------------------- */
+            function skipGifSubBlocks(bytes, startPos) {
+                let p = startPos;
+                const chunks = [];
+                while (p < bytes.length) {
+                    const subLen = bytes[p++];
+                    if (subLen === 0) {
+                        return { endPos: p, data: concatChunks(chunks) };
+                    }
+                    if (p + subLen > bytes.length) {
+                        throw new Error('Truncated GIF sub-block.');
+                    }
+                    chunks.push(bytes.subarray(p, p + subLen));
+                    p += subLen;
+                }
+                throw new Error('Unterminated GIF sub-block sequence.');
+            }
+
+            function processGif(bytes, options) {
+                const stripMode = Boolean(options && options.strip);
+                const preserveIcc = Boolean(options && options.preserveIcc);
+                const segments = [];
+                const kept = [];
+
+                if (bytes.length < 13 || (!startsWithAscii(bytes, 'GIF87a', 0) && !startsWithAscii(bytes, 'GIF89a', 0))) {
+                    throw new Error('Invalid GIF header.');
+                }
+
+                const lsdPacked = bytes[10];
+                const hasGct = (lsdPacked & 0x80) !== 0;
+                const gctBytes = hasGct ? 3 * (1 << ((lsdPacked & 0x07) + 1)) : 0;
+                let pos = 13 + gctBytes;
+                if (pos > bytes.length) {
+                    throw new Error('Truncated GIF Global Color Table.');
+                }
+
+                if (stripMode) {
+                    kept.push(bytes.subarray(0, pos));
+                }
+
+                let sawTrailer = false;
+                while (pos < bytes.length) {
+                    const intro = bytes[pos];
+
+                    if (intro === 0x3b) { // Trailer
+                        sawTrailer = true;
+                        if (stripMode) kept.push(new Uint8Array([0x3b]));
+                        pos++;
+                        const trailing = bytes.length - pos;
+                        if (trailing > 0) {
+                            segments.push({
+                                id: 'TRAILING',
+                                name: 'Trailing EOF Data',
+                                category: 'Trailing',
+                                size: trailing,
+                                sensitive: true,
+                                tags: [{ key: 'Bytes after 0x3B', value: formatBytesCompact(trailing), sensitive: true }]
+                            });
+                        }
+                        break;
+                    }
+
+                    if (intro === 0x2c) { // Image Descriptor
+                        const blockStart = pos;
+                        if (pos + 10 > bytes.length) throw new Error('Truncated GIF image descriptor.');
+                        const imgPacked = bytes[pos + 9];
+                        const hasLct = (imgPacked & 0x80) !== 0;
+                        const lctBytes = hasLct ? 3 * (1 << ((imgPacked & 0x07) + 1)) : 0;
+                        pos += 10 + lctBytes;
+                        if (pos >= bytes.length) throw new Error('Truncated GIF image data.');
+                        pos++; // LZW minimum code size
+                        const sub = skipGifSubBlocks(bytes, pos);
+                        pos = sub.endPos;
+                        if (stripMode) kept.push(bytes.subarray(blockStart, pos));
+                        continue;
+                    }
+
+                    if (intro === 0x21) { // Extension
+                        if (pos + 2 > bytes.length) throw new Error('Truncated GIF extension.');
+                        const blockStart = pos;
+                        const label = bytes[pos + 1];
+                        pos += 2;
+
+                        if (label === 0xf9) { // Graphic Control Extension (keep)
+                            const sub = skipGifSubBlocks(bytes, pos);
+                            pos = sub.endPos;
+                            if (stripMode) kept.push(bytes.subarray(blockStart, pos));
+                            continue;
+                        }
+
+                        if (label === 0x01) { // Plain Text Extension (visual)
+                            if (pos >= bytes.length) throw new Error('Truncated GIF plain text extension.');
+                            const hdrLen = bytes[pos++];
+                            pos += hdrLen;
+                            const sub = skipGifSubBlocks(bytes, pos);
+                            pos = sub.endPos;
+                            if (stripMode) kept.push(bytes.subarray(blockStart, pos));
+                            continue;
+                        }
+
+                        if (label === 0xfe) { // Comment Extension (strip)
+                            const sub = skipGifSubBlocks(bytes, pos);
+                            pos = sub.endPos;
+                            segments.push({
+                                id: 'GIF-COM',
+                                name: 'Comment Extension',
+                                category: 'Comment',
+                                size: pos - blockStart,
+                                sensitive: true,
+                                tags: [{ key: 'Comment', value: truncateText(utf8Decoder.decode(sub.data), 160) || `${sub.data.length} bytes`, sensitive: true }]
+                            });
+                            continue;
+                        }
+
+                        if (label === 0xff) { // Application Extension
+                            if (pos >= bytes.length) throw new Error('Truncated GIF application extension.');
+                            const appHdrLen = bytes[pos++];
+                            if (pos + appHdrLen > bytes.length) throw new Error('Truncated GIF application ID.');
+                            const appId = asciiSlice(bytes, pos, appHdrLen);
+                            pos += appHdrLen;
+                            const sub = skipGifSubBlocks(bytes, pos);
+                            pos = sub.endPos;
+
+                            if (appId === 'NETSCAPE2.0' || appId === 'ANIMEXTS1.0') {
+                                if (stripMode) kept.push(bytes.subarray(blockStart, pos));
+                                continue;
+                            }
+
+                            if (appId === 'ICCRGBG1012') {
+                                if (stripMode && preserveIcc) {
+                                    kept.push(bytes.subarray(blockStart, pos));
+                                    continue;
+                                }
+                                segments.push({
+                                    id: 'GIF-ICC',
+                                    name: 'ICCRGBG1012 · ICC Profile',
+                                    category: 'ICC',
+                                    isIcc: true,
+                                    size: pos - blockStart,
+                                    sensitive: false,
+                                    tags: [{ key: 'Profile', value: formatBytesCompact(sub.data.length), sensitive: false }]
+                                });
+                                continue;
+                            }
+
+                            if (appId === 'XMP DataXMP') {
+                                segments.push({
+                                    id: 'GIF-XMP',
+                                    name: 'XMP DataXMP · XMP Metadata',
+                                    category: 'XMP',
+                                    size: pos - blockStart,
+                                    sensitive: true,
+                                    tags: parseXmpSnippet(sub.data)
+                                });
+                                continue;
+                            }
+
+                            segments.push({
+                                id: `GIF-APP-${truncateText(appId, 16)}`,
+                                name: `Application Extension (${truncateText(appId, 16) || 'Unknown'})`,
+                                category: 'AppExt',
+                                size: pos - blockStart,
+                                sensitive: false,
+                                tags: [{ key: 'Payload', value: formatBytesCompact(sub.data.length), sensitive: false }]
+                            });
+                            continue;
+                        }
+
+                        // Other unknown extension
+                        const sub = skipGifSubBlocks(bytes, pos);
+                        pos = sub.endPos;
+                        segments.push({
+                            id: `GIF-EXT-${label.toString(16)}`,
+                            name: `Extension 0x${label.toString(16).toUpperCase()}`,
+                            category: 'Extension',
+                            size: pos - blockStart,
+                            sensitive: false,
+                            tags: [{ key: 'Payload', value: formatBytesCompact(sub.data.length), sensitive: false }]
+                        });
+                        continue;
+                    }
+
+                    throw new Error(`Unsupported GIF block marker 0x${intro.toString(16)}.`);
+                }
+
+                if (stripMode && !sawTrailer) {
+                    kept.push(new Uint8Array([0x3b]));
+                }
+
+                return {
+                    format: 'gif',
+                    segments,
+                    hasGps: false,
+                    orientation: null,
+                    bytes: stripMode ? concatChunks(kept) : null
+                };
+            }
+
+            /* -------------------------------------------------------------
+             * Public Inspect / Strip Entry Points
+             * ------------------------------------------------------------- */
+            function inspectBytes(bytes) {
+                const format = detectFormat(bytes);
+                if (format === 'jpeg') return processJpeg(bytes, { strip: false });
+                if (format === 'png') return processPng(bytes, { strip: false });
+                if (format === 'webp') return processWebp(bytes, { strip: false });
+                if (format === 'gif') return processGif(bytes, { strip: false });
+                return {
+                    format,
+                    segments: [],
+                    hasGps: false,
+                    orientation: null,
+                    unsupportedBinary: true
+                };
+            }
+
+            function stripBytes(bytes, options) {
+                const opts = {
+                    strip: true,
+                    preserveIcc: Boolean(options && options.preserveIcc)
+                };
+                const format = detectFormat(bytes);
+
+                let before;
+                let stripped;
+                if (format === 'jpeg') {
+                    before = processJpeg(bytes, { strip: false });
+                    stripped = processJpeg(bytes, opts);
+                } else if (format === 'png') {
+                    before = processPng(bytes, { strip: false });
+                    stripped = processPng(bytes, opts);
+                } else if (format === 'webp') {
+                    before = processWebp(bytes, { strip: false });
+                    stripped = processWebp(bytes, opts);
+                } else if (format === 'gif') {
+                    before = processGif(bytes, { strip: false });
+                    stripped = processGif(bytes, opts);
+                } else {
+                    return {
+                        format,
+                        method: 'fallback-required',
+                        supportedBinary: false
+                    };
+                }
+
+                // Re-inspect output bytes to guarantee zero residual metadata
+                const after = inspectBytes(stripped.bytes);
+                const residual = opts.preserveIcc
+                    ? after.segments.filter((s) => !s.isIcc)
+                    : after.segments;
+
+                const removedSegments = opts.preserveIcc
+                    ? before.segments.filter((s) => !s.isIcc)
+                    : before.segments;
+
+                const mimeMap = {
+                    jpeg: 'image/jpeg',
+                    png: 'image/png',
+                    webp: 'image/webp',
+                    gif: 'image/gif'
+                };
+
+                return {
+                    format,
+                    mimeType: mimeMap[format],
+                    method: 'lossless-binary',
+                    supportedBinary: true,
+                    bytes: stripped.bytes,
+                    originalSize: bytes.length,
+                    strippedSize: stripped.bytes.length,
+                    removedSegments,
+                    hadGps: before.hasGps,
+                    strippedOrientation: before.orientation,
+                    verifiedClean: residual.length === 0,
+                    residualCount: residual.length
+                };
+            }
+
+            function loadImageDimensions(blobOrFile) {
+                return new Promise((resolve, reject) => {
+                    const url = URL.createObjectURL(blobOrFile);
+                    const img = new Image();
+                    img.onload = function () {
+                        resolve({
+                            width: img.naturalWidth,
+                            height: img.naturalHeight,
+                            previewUrl: url
+                        });
+                    };
+                    img.onerror = function () {
+                        URL.revokeObjectURL(url);
+                        reject(new Error('Unable to decode image preview.'));
+                    };
+                    img.src = url;
+                });
+            }
+
+            async function stripViaLosslessPng(blobOrFile) {
+                const url = URL.createObjectURL(blobOrFile);
+                try {
+                    const img = await new Promise((resolve, reject) => {
+                        const el = new Image();
+                        el.onload = () => resolve(el);
+                        el.onerror = () => reject(new Error('Unable to decode image for lossless PNG export.'));
+                        el.src = url;
+                    });
+
+                    const w = img.naturalWidth;
+                    const h = img.naturalHeight;
+                    if (!w || !h) {
+                        throw new Error('Could not read image dimensions.');
+                    }
+
+                    const offscreen = document.createElement('canvas');
+                    offscreen.width = w;
+                    offscreen.height = h;
+                    const offCtx = offscreen.getContext('2d');
+                    offCtx.drawImage(img, 0, 0);
+
+                    const pngBlob = await new Promise((resolve, reject) => {
+                        offscreen.toBlob((blob) => {
+                            if (!blob) {
+                                reject(new Error('Failed to export lossless PNG.'));
+                                return;
+                            }
+                            resolve(blob);
+                        }, 'image/png');
+                    });
+
+                    const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+                    const reStrip = stripBytes(pngBytes, { preserveIcc: false });
+                    const finalBytes = reStrip.supportedBinary ? reStrip.bytes : pngBytes;
+                    const after = inspectBytes(finalBytes);
+
+                    return {
+                        format: 'png',
+                        mimeType: 'image/png',
+                        method: 'lossless-png',
+                        bytes: finalBytes,
+                        width: w,
+                        height: h,
+                        verifiedClean: after.segments.length === 0
+                    };
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
+            }
+
+            window.MetadataEngine = Object.freeze({
+                detectFormat,
+                inspectBytes,
+                stripBytes,
+                parseExifTiff,
+                loadImageDimensions,
+                stripViaLosslessPng,
+                formatBytesCompact
+            });
+        })();
+    </script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const engine = window.MetadataEngine;
+
+            const state = {
+                activeView: 'strip',
+                lastToolView: 'strip',
+                strip: {
+                    loaded: null,
+                    outputUrl: null,
+                    outputBytes: null,
+                    outputMime: 'image/png',
+                    outputFileName: 'image_clean.png',
+                    lastResult: null
+                },
+                inspect: {
+                    loaded: null,
+                    reportText: '',
+                    lastInspection: null
+                }
+            };
+
+            const els = {
+                logoHome: document.getElementById('logo-home'),
+
+                viewStrip: document.getElementById('view-strip'),
+                viewInspect: document.getElementById('view-inspect'),
+                viewAbout: document.getElementById('view-about'),
+
+                stripFileInput: document.getElementById('strip-file-input'),
+                stripDropzone: document.getElementById('strip-dropzone'),
+                stripPreview: document.getElementById('strip-preview'),
+                stripThumb: document.getElementById('strip-thumb'),
+                stripFilename: document.getElementById('strip-filename'),
+                stripSpecs: document.getElementById('strip-specs'),
+                stripReplaceBtn: document.getElementById('strip-replace-btn'),
+                stripClearBtn: document.getElementById('strip-clear-btn'),
+                optPreserveIcc: document.getElementById('opt-preserve-icc'),
+                stripBtn: document.getElementById('strip-btn'),
+                stripStatus: document.getElementById('strip-status'),
+                stripResult: document.getElementById('strip-result'),
+                stripVerifiedBadge: document.getElementById('strip-verified-badge'),
+                stripMethodBadge: document.getElementById('strip-method-badge'),
+                stripSavedBadge: document.getElementById('strip-saved-badge'),
+                stripResultSummary: document.getElementById('strip-result-summary'),
+                stripRemovedTags: document.getElementById('strip-removed-tags'),
+                stripOrientationWarning: document.getElementById('strip-orientation-warning'),
+                stripOrientationText: document.getElementById('strip-orientation-text'),
+                bakeOrientationBtn: document.getElementById('bake-orientation-btn'),
+                downloadBtn: document.getElementById('download-btn'),
+                verifyInspectBtn: document.getElementById('verify-inspect-btn'),
+                inspectOriginalBtn: document.getElementById('inspect-original-btn'),
+
+                inspectFileInput: document.getElementById('inspect-file-input'),
+                inspectDropzone: document.getElementById('inspect-dropzone'),
+                inspectPreview: document.getElementById('inspect-preview'),
+                inspectThumb: document.getElementById('inspect-thumb'),
+                inspectFilename: document.getElementById('inspect-filename'),
+                inspectSpecs: document.getElementById('inspect-specs'),
+                inspectReplaceBtn: document.getElementById('inspect-replace-btn'),
+                inspectClearBtn: document.getElementById('inspect-clear-btn'),
+                inspectStatus: document.getElementById('inspect-status'),
+                inspectResult: document.getElementById('inspect-result'),
+                inspectFormatBadge: document.getElementById('inspect-format-badge'),
+                inspectCleanBadge: document.getElementById('inspect-clean-badge'),
+                inspectGpsBadge: document.getElementById('inspect-gps-badge'),
+                inspectList: document.getElementById('inspect-list'),
+                sendToStripBtn: document.getElementById('send-to-strip-btn'),
+                copyReportBtn: document.getElementById('copy-report-btn')
+            };
+
+            function formatBytes(bytes) {
+                return engine.formatBytesCompact(bytes);
+            }
+
+            function setStatus(el, message, tone) {
+                el.textContent = message || '';
+                el.classList.remove('is-success', 'is-warning', 'is-error');
+                if (tone) {
+                    el.classList.add(`is-${tone}`);
+                }
+            }
+
+            function revokeUrl(url) {
+                if (url) {
+                    try {
+                        URL.revokeObjectURL(url);
+                    } catch (err) {
+                        // Ignore revoke errors
+                    }
+                }
+            }
+
+            function setView(viewName) {
+                if (viewName === 'about' && state.activeView === 'about') {
+                    viewName = state.lastToolView;
+                }
+
+                state.activeView = viewName;
+                if (viewName === 'strip' || viewName === 'inspect') {
+                    state.lastToolView = viewName;
+                }
+
+                const panels = {
+                    strip: els.viewStrip,
+                    inspect: els.viewInspect,
+                    about: els.viewAbout
+                };
+
+                Object.keys(panels).forEach((key) => {
+                    panels[key].classList.toggle('active', key === viewName);
+                });
+
+                document.querySelectorAll('[data-switch-view]').forEach((tab) => {
+                    const isActive = tab.dataset.switchView === viewName;
+                    tab.classList.toggle('active', isActive);
+                    tab.setAttribute('aria-selected', String(isActive));
+                });
+            }
+
+            function getOutputExtension(format) {
+                if (format === 'jpeg') return 'jpg';
+                if (format === 'png') return 'png';
+                if (format === 'webp') return 'webp';
+                if (format === 'gif') return 'gif';
+                return 'png';
+            }
+
+            function buildOutputName(originalName, format) {
+                const base = (originalName || 'image').replace(/\.[^.]+$/, '') || 'image';
+                const ext = getOutputExtension(format);
+                return `${base}_clean.${ext}`;
+            }
+
+            async function loadFileIntoState(file) {
+                if (!file) {
+                    throw new Error('No file provided.');
+                }
+                const buffer = await file.arrayBuffer();
+                const bytes = new Uint8Array(buffer);
+                const format = engine.detectFormat(bytes);
+
+                if (format === 'unknown' && !file.type.startsWith('image/')) {
+                    throw new Error('Please select a valid image file.');
+                }
+
+                const dims = await engine.loadImageDimensions(file);
+                return {
+                    file,
+                    bytes,
+                    format,
+                    width: dims.width,
+                    height: dims.height,
+                    previewUrl: dims.previewUrl,
+                    fileName: file.name || `image.${getOutputExtension(format)}`,
+                    fileSize: file.size || bytes.length
+                };
+            }
+
+            function clearStripOutput() {
+                revokeUrl(state.strip.outputUrl);
+                state.strip.outputUrl = null;
+                state.strip.outputBytes = null;
+                state.strip.lastResult = null;
+                els.stripResult.classList.add('hidden');
+                els.stripOrientationWarning.classList.add('hidden');
+                els.stripRemovedTags.classList.add('hidden');
+                els.stripRemovedTags.textContent = '';
+                els.downloadBtn.setAttribute('href', '#');
+            }
+
+            function clearStripImage() {
+                if (state.strip.loaded) {
+                    revokeUrl(state.strip.loaded.previewUrl);
+                    state.strip.loaded = null;
+                }
+                clearStripOutput();
+                els.stripFileInput.value = '';
+                els.stripThumb.removeAttribute('src');
+                els.stripPreview.classList.add('hidden');
+                els.stripDropzone.classList.remove('hidden');
+                els.stripBtn.disabled = true;
+                setStatus(els.stripStatus, '');
+            }
+
+            function renderRemovedCategoryBadges(removedSegments, hadGps) {
+                els.stripRemovedTags.textContent = '';
+                if (!removedSegments || removedSegments.length === 0) {
+                    els.stripRemovedTags.classList.add('hidden');
+                    return;
+                }
+
+                const seen = new Set();
+                if (hadGps) {
+                    seen.add('GPS');
+                }
+                for (let i = 0; i < removedSegments.length; i++) {
+                    seen.add(removedSegments[i].category);
+                }
+
+                seen.forEach((cat) => {
+                    const badge = document.createElement('span');
+                    badge.className = 'tag-badge';
+                    if (cat === 'GPS') {
+                        badge.classList.add('is-danger');
+                    } else if (cat === 'EXIF' || cat === 'XMP' || cat === 'IPTC' || cat === 'Trailing' || cat === 'Comment') {
+                        badge.classList.add('is-warn');
+                    }
+                    badge.textContent = cat;
+                    els.stripRemovedTags.appendChild(badge);
+                });
+
+                els.stripRemovedTags.classList.remove('hidden');
+            }
+
+            async function runStrip(forceBakeOrientation) {
+                const loaded = state.strip.loaded;
+                if (!loaded) return;
+
+                const preserveIcc = els.optPreserveIcc.checked;
+                els.stripBtn.disabled = true;
+                clearStripOutput();
+                setStatus(els.stripStatus, forceBakeOrientation ? 'Baking orientation to lossless PNG...' : 'Stripping metadata...');
+
+                try {
+                    let result;
+                    let methodLabel = 'Lossless Binary';
+
+                    if (!forceBakeOrientation) {
+                        const binaryRes = engine.stripBytes(loaded.bytes, { preserveIcc });
+                        if (binaryRes.supportedBinary) {
+                            result = binaryRes;
+                        } else {
+                            const pngRes = await engine.stripViaLosslessPng(loaded.file);
+                            result = {
+                                format: 'png',
+                                mimeType: 'image/png',
+                                method: 'lossless-png',
+                                bytes: pngRes.bytes,
+                                originalSize: loaded.bytes.length,
+                                strippedSize: pngRes.bytes.length,
+                                removedSegments: [],
+                                hadGps: false,
+                                strippedOrientation: null,
+                                verifiedClean: pngRes.verifiedClean
+                            };
+                            methodLabel = 'Lossless PNG';
+                        }
+                    } else {
+                        const pngRes = await engine.stripViaLosslessPng(loaded.file);
+                        result = {
+                            format: 'png',
+                            mimeType: 'image/png',
+                            method: 'lossless-png',
+                            bytes: pngRes.bytes,
+                            originalSize: loaded.bytes.length,
+                            strippedSize: pngRes.bytes.length,
+                            removedSegments: [],
+                            hadGps: false,
+                            strippedOrientation: null,
+                            verifiedClean: pngRes.verifiedClean
+                        };
+                        methodLabel = 'Lossless PNG (oriented)';
+                    }
+
+                    const outBlob = new Blob([result.bytes], { type: result.mimeType });
+                    const outUrl = URL.createObjectURL(outBlob);
+                    const outName = buildOutputName(loaded.fileName, result.format);
+
+                    state.strip.outputUrl = outUrl;
+                    state.strip.outputBytes = result.bytes;
+                    state.strip.outputMime = result.mimeType;
+                    state.strip.outputFileName = outName;
+                    state.strip.lastResult = result;
+
+                    els.downloadBtn.href = outUrl;
+                    els.downloadBtn.download = outName;
+
+                    els.stripVerifiedBadge.textContent = result.verifiedClean ? 'Verified Clean' : 'Residual Data';
+                    els.stripVerifiedBadge.className = `tag-badge ${result.verifiedClean ? 'is-verified' : 'is-warn'}`;
+                    els.stripMethodBadge.textContent = methodLabel;
+
+                    const delta = result.originalSize - result.strippedSize;
+                    if (result.method === 'lossless-png') {
+                        els.stripSavedBadge.textContent = formatBytes(result.strippedSize);
+                    } else if (delta > 0) {
+                        els.stripSavedBadge.textContent = `−${formatBytes(delta)}`;
+                    } else {
+                        els.stripSavedBadge.textContent = 'Already clean';
+                    }
+
+                    if (forceBakeOrientation) {
+                        els.stripResultSummary.textContent =
+                            `Applied EXIF orientation to pixels and exported ${outName} (${formatBytes(result.strippedSize)}) as lossless PNG with zero metadata.`;
+                    } else if (result.method === 'lossless-png') {
+                        els.stripResultSummary.textContent =
+                            `Converted ${loaded.fileName} to an empty lossless PNG (${outName}, ${formatBytes(result.strippedSize)}) with zero metadata.`;
+                    } else if (result.removedSegments.length === 0) {
+                        els.stripResultSummary.textContent =
+                            `No removable metadata found. ${outName} (${formatBytes(result.strippedSize)}) is verified empty with identical pixel data.`;
+                    } else {
+                        const segWord = result.removedSegments.length === 1 ? 'segment' : 'segments';
+                        els.stripResultSummary.textContent =
+                            `Removed ${result.removedSegments.length} metadata ${segWord} (${formatBytes(Math.max(0, delta))} scrubbed) into ${outName} without touching pixel data.`;
+                    }
+
+                    renderRemovedCategoryBadges(result.removedSegments, result.hadGps);
+
+                    if (!forceBakeOrientation && result.format === 'jpeg' && result.strippedOrientation && result.strippedOrientation !== 1) {
+                        els.stripOrientationText.textContent =
+                            `EXIF Orientation (${result.strippedOrientation}) was stripped without rotating raw JPEG pixels. Viewers may display it unrotated unless you bake orientation to lossless PNG.`;
+                        els.stripOrientationWarning.classList.remove('hidden');
+                    } else {
+                        els.stripOrientationWarning.classList.add('hidden');
+                    }
+
+                    els.stripResult.classList.remove('hidden');
+                    setStatus(els.stripStatus, result.verifiedClean ? 'Clean image ready.' : 'Check Inspect for remaining data.', result.verifiedClean ? 'success' : 'warning');
+                } catch (err) {
+                    setStatus(els.stripStatus, err.message || 'Stripping failed.', 'error');
+                } finally {
+                    els.stripBtn.disabled = !state.strip.loaded;
+                }
+            }
+
+            async function handleStripFile(file) {
+                if (!file) return;
+                setStatus(els.stripStatus, 'Reading image...');
+                clearStripOutput();
+
+                try {
+                    const loaded = await loadFileIntoState(file);
+                    if (state.strip.loaded) {
+                        revokeUrl(state.strip.loaded.previewUrl);
+                    }
+                    state.strip.loaded = loaded;
+
+                    const fmtLabel = loaded.format === 'unknown' ? 'IMAGE' : loaded.format.toUpperCase();
+                    els.stripThumb.src = loaded.previewUrl;
+                    els.stripFilename.textContent = loaded.fileName;
+                    els.stripSpecs.textContent = `${loaded.width}×${loaded.height} · ${fmtLabel} · ${formatBytes(loaded.fileSize)}`;
+                    els.stripDropzone.classList.add('hidden');
+                    els.stripPreview.classList.remove('hidden');
+                    els.stripBtn.disabled = false;
+
+                    await runStrip(false);
+                } catch (err) {
+                    setStatus(els.stripStatus, err.message || 'Failed to load image.', 'error');
+                }
+            }
+
+            function clearInspectOutput() {
+                state.inspect.reportText = '';
+                state.inspect.lastInspection = null;
+                els.inspectResult.classList.add('hidden');
+                els.inspectList.textContent = '';
+                els.inspectGpsBadge.classList.add('hidden');
+                els.sendToStripBtn.classList.add('hidden');
+            }
+
+            function clearInspectImage() {
+                if (state.inspect.loaded) {
+                    revokeUrl(state.inspect.loaded.previewUrl);
+                    state.inspect.loaded = null;
+                }
+                clearInspectOutput();
+                els.inspectFileInput.value = '';
+                els.inspectThumb.removeAttribute('src');
+                els.inspectPreview.classList.add('hidden');
+                els.inspectDropzone.classList.remove('hidden');
+                setStatus(els.inspectStatus, '');
+            }
+
+            function renderInspectionResult(loaded, inspection) {
+                els.inspectList.textContent = '';
+
+                const fmtLabel = inspection.format === 'unknown' ? 'UNSUPPORTED' : inspection.format.toUpperCase();
+                els.inspectFormatBadge.textContent = fmtLabel;
+
+                const totalMetaBytes = inspection.segments.reduce((acc, s) => acc + (s.size || 0), 0);
+                const segCount = inspection.segments.length;
+
+                if (inspection.unsupportedBinary) {
+                    els.inspectCleanBadge.textContent = 'PNG Fallback Ready';
+                    els.inspectCleanBadge.className = 'tag-badge is-warn';
+                    els.inspectResult.classList.remove('is-success');
+                    els.inspectResult.classList.add('is-warning');
+                    els.inspectGpsBadge.classList.add('hidden');
+                    els.sendToStripBtn.classList.remove('hidden');
+
+                    const note = document.createElement('p');
+                    note.className = 'result-summary';
+                    note.style.margin = '0';
+                    note.textContent = 'Binary inspection supports JPEG, PNG, WebP, and GIF. Use Strip to re-export this image as an empty lossless PNG.';
+                    els.inspectList.appendChild(note);
+
+                    state.inspect.reportText = `File: ${loaded.fileName}\nFormat: ${fmtLabel}\nStatus: Will convert to empty lossless PNG on Strip.`;
+                    els.inspectResult.classList.remove('hidden');
+                    setStatus(els.inspectStatus, 'Non-binary container — ready for lossless PNG export.', 'warning');
+                    return;
+                }
+
+                if (segCount === 0) {
+                    els.inspectCleanBadge.textContent = '0 metadata segments';
+                    els.inspectCleanBadge.className = 'tag-badge is-verified';
+                    els.inspectResult.classList.remove('is-warning');
+                    els.inspectResult.classList.add('is-success');
+                    els.inspectGpsBadge.classList.add('hidden');
+                    els.sendToStripBtn.classList.add('hidden');
+
+                    const cleanNote = document.createElement('p');
+                    cleanNote.className = 'inspect-clean-note';
+                    cleanNote.textContent = 'Empty image verified — no EXIF, GPS, XMP, IPTC, comments, or non-essential binary chunks detected.';
+                    els.inspectList.appendChild(cleanNote);
+
+                    state.inspect.reportText = `File: ${loaded.fileName}\nFormat: ${fmtLabel}\nDimensions: ${loaded.width}x${loaded.height}\nStatus: Clean (0 metadata segments)`;
+                    els.inspectResult.classList.remove('hidden');
+                    setStatus(els.inspectStatus, 'Image contains zero metadata.', 'success');
+                    return;
+                }
+
+                els.inspectCleanBadge.textContent = `${segCount} ${segCount === 1 ? 'segment' : 'segments'} · ${formatBytes(totalMetaBytes)}`;
+                els.inspectCleanBadge.className = 'tag-badge is-warn';
+                els.inspectResult.classList.remove('is-success');
+                els.inspectResult.classList.add('is-warning');
+                els.inspectGpsBadge.classList.toggle('hidden', !inspection.hasGps);
+                els.sendToStripBtn.classList.remove('hidden');
+
+                const reportLines = [
+                    `File: ${loaded.fileName}`,
+                    `Format: ${fmtLabel}`,
+                    `Dimensions: ${loaded.width}x${loaded.height}`,
+                    `Segments: ${segCount} (${formatBytes(totalMetaBytes)})`,
+                    ''
+                ];
+
+                for (let i = 0; i < inspection.segments.length; i++) {
+                    const seg = inspection.segments[i];
+                    const segEl = document.createElement('div');
+                    segEl.className = 'inspect-segment';
+
+                    const headEl = document.createElement('div');
+                    headEl.className = 'inspect-seg-head';
+
+                    const titleSpan = document.createElement('span');
+                    titleSpan.textContent = seg.name;
+
+                    const sizeSpan = document.createElement('span');
+                    sizeSpan.className = 'inspect-seg-size';
+                    sizeSpan.textContent = formatBytes(seg.size || 0);
+
+                    headEl.appendChild(titleSpan);
+                    headEl.appendChild(sizeSpan);
+                    segEl.appendChild(headEl);
+
+                    reportLines.push(`[${seg.name}] (${formatBytes(seg.size || 0)})`);
+
+                    const tagsWrap = document.createElement('div');
+                    tagsWrap.className = 'inspect-tags';
+
+                    const tags = seg.tags || [];
+                    for (let j = 0; j < tags.length; j++) {
+                        const tag = tags[j];
+                        const row = document.createElement('div');
+                        row.className = 'inspect-tag-row';
+                        if (tag.isGps) row.classList.add('is-gps');
+                        else if (tag.sensitive) row.classList.add('is-sensitive');
+
+                        const keyEl = document.createElement('span');
+                        keyEl.className = 'inspect-tag-key';
+                        keyEl.textContent = tag.key;
+
+                        const valEl = document.createElement('span');
+                        valEl.className = 'inspect-tag-val';
+                        valEl.textContent = tag.value;
+
+                        row.appendChild(keyEl);
+                        row.appendChild(valEl);
+                        tagsWrap.appendChild(row);
+
+                        reportLines.push(`  ${tag.key}: ${tag.value}`);
+                    }
+
+                    segEl.appendChild(tagsWrap);
+                    els.inspectList.appendChild(segEl);
+                }
+
+                state.inspect.reportText = reportLines.join('\n');
+                els.inspectResult.classList.remove('hidden');
+                setStatus(
+                    els.inspectStatus,
+                    inspection.hasGps ? 'Sensitive GPS & metadata found.' : 'Metadata segments detected.',
+                    inspection.hasGps ? 'error' : 'warning'
+                );
+            }
+
+            async function handleInspectFile(file) {
+                if (!file) return;
+                setStatus(els.inspectStatus, 'Inspecting binary segments...');
+                clearInspectOutput();
+
+                try {
+                    const loaded = await loadFileIntoState(file);
+                    if (state.inspect.loaded) {
+                        revokeUrl(state.inspect.loaded.previewUrl);
+                    }
+                    state.inspect.loaded = loaded;
+
+                    const fmtLabel = loaded.format === 'unknown' ? 'IMAGE' : loaded.format.toUpperCase();
+                    els.inspectThumb.src = loaded.previewUrl;
+                    els.inspectFilename.textContent = loaded.fileName;
+                    els.inspectSpecs.textContent = `${loaded.width}×${loaded.height} · ${fmtLabel} · ${formatBytes(loaded.fileSize)}`;
+                    els.inspectDropzone.classList.add('hidden');
+                    els.inspectPreview.classList.remove('hidden');
+
+                    const inspection = engine.inspectBytes(loaded.bytes);
+                    state.inspect.lastInspection = inspection;
+                    renderInspectionResult(loaded, inspection);
+                } catch (err) {
+                    setStatus(els.inspectStatus, err.message || 'Inspection failed.', 'error');
+                }
+            }
+
+            function bindDropzone(dropzoneEl, fileInputEl, onFileSelected) {
+                dropzoneEl.addEventListener('click', () => {
+                    fileInputEl.click();
+                });
+
+                dropzoneEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fileInputEl.click();
+                    }
+                });
+
+                ['dragenter', 'dragover'].forEach((evt) => {
+                    dropzoneEl.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dropzoneEl.classList.add('is-dragover');
+                    });
+                });
+
+                ['dragleave', 'dragend'].forEach((evt) => {
+                    dropzoneEl.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dropzoneEl.classList.remove('is-dragover');
+                    });
+                });
+
+                dropzoneEl.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzoneEl.classList.remove('is-dragover');
+                    const files = e.dataTransfer && e.dataTransfer.files;
+                    if (files && files.length > 0) {
+                        onFileSelected(files[0]);
+                    }
+                });
+
+                fileInputEl.addEventListener('change', () => {
+                    if (fileInputEl.files && fileInputEl.files.length > 0) {
+                        onFileSelected(fileInputEl.files[0]);
+                    }
+                });
+            }
+
+            async function copyReport() {
+                const text = state.inspect.reportText;
+                if (!text) return;
+
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(text);
+                    } else {
+                        const temp = document.createElement('textarea');
+                        temp.value = text;
+                        temp.setAttribute('readonly', '');
+                        temp.style.position = 'fixed';
+                        temp.style.opacity = '0';
+                        document.body.appendChild(temp);
+                        temp.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(temp);
+                    }
+                    const original = els.copyReportBtn.textContent;
+                    els.copyReportBtn.textContent = 'Copied';
+                    setTimeout(() => {
+                        els.copyReportBtn.textContent = original;
+                    }, 1400);
+                } catch (err) {
+                    setStatus(els.inspectStatus, 'Clipboard copy failed — select text manually.', 'warning');
+                }
+            }
+
+            function initNavigation() {
+                els.logoHome.addEventListener('click', () => setView('strip'));
+
+                document.querySelectorAll('[data-switch-view]').forEach((btn) => {
+                    btn.addEventListener('click', () => setView(btn.dataset.switchView));
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (state.activeView === 'about') {
+                        if (
+                            !e.target.closest('.frosted-card') &&
+                            !e.target.closest('header') &&
+                            !e.target.closest('footer')
+                        ) {
+                            setView(state.lastToolView);
+                        }
+                    }
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && state.activeView === 'about') {
+                        setView(state.lastToolView);
+                    }
+                });
+            }
+
+            function initClipboardPaste() {
+                document.addEventListener('paste', (e) => {
+                    const items = e.clipboardData && e.clipboardData.items;
+                    if (!items) return;
+
+                    for (let i = 0; i < items.length; i++) {
+                        if (items[i].type.startsWith('image/')) {
+                            const blob = items[i].getAsFile();
+                            if (!blob) return;
+                            const ext = blob.type.split('/')[1] || 'png';
+                            const file = new File([blob], `pasted-image.${ext}`, { type: blob.type });
+                            e.preventDefault();
+
+                            if (state.activeView === 'inspect') {
+                                handleInspectFile(file);
+                            } else {
+                                if (state.activeView === 'about') {
+                                    setView('strip');
+                                }
+                                handleStripFile(file);
+                            }
+                            return;
+                        }
+                    }
+                });
+            }
+
+            function init() {
+                initNavigation();
+                initClipboardPaste();
+
+                bindDropzone(els.stripDropzone, els.stripFileInput, handleStripFile);
+                bindDropzone(els.inspectDropzone, els.inspectFileInput, handleInspectFile);
+
+                els.stripReplaceBtn.addEventListener('click', () => els.stripFileInput.click());
+                els.stripClearBtn.addEventListener('click', clearStripImage);
+                els.optPreserveIcc.addEventListener('change', () => {
+                    if (state.strip.loaded) {
+                        runStrip(false);
+                    }
+                });
+                els.stripBtn.addEventListener('click', () => runStrip(false));
+                els.bakeOrientationBtn.addEventListener('click', () => runStrip(true));
+
+                els.verifyInspectBtn.addEventListener('click', async () => {
+                    if (!state.strip.outputBytes) return;
+                    const file = new File([state.strip.outputBytes], state.strip.outputFileName, {
+                        type: state.strip.outputMime
+                    });
+                    setView('inspect');
+                    await handleInspectFile(file);
+                });
+
+                els.inspectOriginalBtn.addEventListener('click', async () => {
+                    if (!state.strip.loaded) return;
+                    setView('inspect');
+                    await handleInspectFile(state.strip.loaded.file);
+                });
+
+                els.inspectReplaceBtn.addEventListener('click', () => els.inspectFileInput.click());
+                els.inspectClearBtn.addEventListener('click', clearInspectImage);
+                els.copyReportBtn.addEventListener('click', copyReport);
+                els.sendToStripBtn.addEventListener('click', async () => {
+                    if (!state.inspect.loaded) return;
+                    const file = state.inspect.loaded.file;
+                    setView('strip');
+                    await handleStripFile(file);
+                });
+            }
+
+            init();
+        })();
+    </script>
 </body>
 </html>
