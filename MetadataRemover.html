@@ -95,6 +95,7 @@
             border: none;
             padding: 0;
             margin: 0;
+            text-decoration: none;
             transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
         }
 
@@ -878,9 +879,9 @@
 
     <!-- Top Navigation Bar (Monogram) -->
     <header class="site-header">
-        <button id="logo-home" type="button" class="logo-ps" aria-label="MetadataRemover Home">
+        <a id="logo-home" href="https://peter-stewart.com/" class="logo-ps" aria-label="Back to peter-stewart.com">
             ps.
-        </button>
+        </a>
     </header>
 
     <!-- Main 100vh Stage -->
@@ -2646,8 +2647,6 @@
             };
 
             const els = {
-                logoHome: document.getElementById('logo-home'),
-
                 viewStrip: document.getElementById('view-strip'),
                 viewInspect: document.getElementById('view-inspect'),
                 viewAbout: document.getElementById('view-about'),
@@ -3220,8 +3219,6 @@
             }
 
             function initNavigation() {
-                els.logoHome.addEventListener('click', () => setView('strip'));
-
                 document.querySelectorAll('[data-switch-view]').forEach((btn) => {
                     btn.addEventListener('click', () => setView(btn.dataset.switchView));
                 });
